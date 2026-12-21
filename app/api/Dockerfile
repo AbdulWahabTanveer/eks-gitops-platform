@@ -1,10 +1,10 @@
 # syntax=docker/dockerfile:1.7
-FROM node:24-alpine AS deps
+FROM node:26-alpine AS deps
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev && npm cache clean --force
 
-FROM node:24-alpine
+FROM node:26-alpine
 # Pick up OS security fixes released after the base image was built, and drop npm and corepack:
 # the app never runs them, and their bundled dependencies are most of the image's CVE surface.
 RUN apk upgrade --no-cache \
