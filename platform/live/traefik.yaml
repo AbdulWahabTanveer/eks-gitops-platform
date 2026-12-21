@@ -7,7 +7,8 @@ deployment:
     prometheus.io/port: "9100"
 
 service:
-  type: NodePort
+  spec:
+    type: NodePort
 
 ports:
   web:
@@ -28,10 +29,9 @@ providers:
   kubernetesCRD:
     enabled: true
 
-logs:
-  access:
-    enabled: true
-    format: json
+accessLog:
+  enabled: true
+  format: json
 
 metrics:
   prometheus:
