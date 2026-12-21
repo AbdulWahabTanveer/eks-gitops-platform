@@ -3,7 +3,8 @@ updates:
   - { package-ecosystem: npm, directory: /app/api, schedule: { interval: weekly }, groups: { api: { patterns: ["*"] } } }
   - { package-ecosystem: npm, directory: /app/web, schedule: { interval: weekly }, groups: { web: { patterns: ["*"] } } }
   - { package-ecosystem: npm, directory: /infra/cdk, schedule: { interval: weekly }, groups: { cdk: { patterns: ["*"] } } }
-  - { package-ecosystem: docker, directory: /app/api, schedule: { interval: weekly } }
-  - { package-ecosystem: docker, directory: /app/web, schedule: { interval: weekly } }
+  # Stay on the Node.js LTS line; majors are adopted deliberately when they become LTS.
+  - { package-ecosystem: docker, directory: /app/api, schedule: { interval: weekly }, ignore: [{ dependency-name: node, update-types: [version-update:semver-major] }] }
+  - { package-ecosystem: docker, directory: /app/web, schedule: { interval: weekly }, ignore: [{ dependency-name: node, update-types: [version-update:semver-major] }] }
   - { package-ecosystem: terraform, directories: [/infra/terraform/envs/*], schedule: { interval: weekly } }
   - { package-ecosystem: github-actions, directory: /, schedule: { interval: weekly } }

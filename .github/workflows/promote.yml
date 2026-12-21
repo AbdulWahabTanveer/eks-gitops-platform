@@ -19,12 +19,14 @@ on:
 permissions:
   contents: write
   pull-requests: write
+  actions: write      # start CI on the promotion branch (see below)
 
 jobs:
   pr:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { fetch-depth: 0 }   # full history, for the change list in the PR body
       - name: Open the promotion pull request
         env: { GH_TOKEN: "${{ github.token }}", FROM: "${{ inputs.from }}", TO: "${{ inputs.to }}" }
         run: |
@@ -49,3 +51,6 @@ jobs:
             echo "Merging deploys it. To roll back, revert this pull request."
           } > body.md
           gh pr create --base main --head "$branch" --title "deploy($TO): $tag" --body-file body.md
+          # Pull requests opened with the workflow token do not trigger workflows, so start CI explicitly;
+          # its checks attach to the branch's commit and show on the pull request.
+          gh workflow run ci.yml --ref "$branch"
