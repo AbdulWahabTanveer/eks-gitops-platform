@@ -1,0 +1,7 @@
+# Third value file for the live Grafana: the release dashboard from
+# github.com/AbdulWahabTanveer/zero-downtime-releases (its live/grafana-dashboard.yaml).
+# Maps merge across value files, so this adds one dashboard to the existing "default" provider.
+dashboards:
+  default:
+    zero-downtime-releases:
+      url: https://raw.githubusercontent.com/AbdulWahabTanveer/zero-downtime-releases/main/dashboards/zero-downtime-releases.json

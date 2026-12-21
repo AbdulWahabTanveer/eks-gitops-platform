@@ -22,7 +22,7 @@ ARGOCD_CHART_VERSION="${ARGOCD_CHART_VERSION:-10.20.12}"
 REPO_RAW="${REPO_RAW:-https://raw.githubusercontent.com/AbdulWahabTanveer/eks-gitops-platform/main}"
 RESERVED_MEMORY="${RESERVED_MEMORY:-5Gi}"   # left for the host's own workloads
 NODEPORT=30080
-HOSTS=(course course-dev argocd grafana)
+HOSTS=(course course-dev argocd grafana releases)
 OWNER="${SUDO_USER:-root}"
 
 log() { printf '\n\033[1m==> %s\033[0m\n' "$*"; }

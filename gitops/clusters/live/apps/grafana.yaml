@@ -14,7 +14,7 @@ spec:
       targetRevision: 10.5.15
       helm:
         releaseName: grafana
-        valueFiles: [$values/platform/live/grafana.yaml, $values/platform/live/grafana-slo.yaml]
+        valueFiles: [$values/platform/live/grafana.yaml, $values/platform/live/grafana-slo.yaml, $values/platform/live/grafana-releases.yaml]
     - repoURL: https://github.com/AbdulWahabTanveer/eks-gitops-platform.git
       targetRevision: main
       ref: values
