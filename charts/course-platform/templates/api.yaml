@@ -81,6 +81,9 @@ kind: HorizontalPodAutoscaler
 metadata:
   name: {{ include "cp.fullname" . }}-api
   labels: {{- include "cp.labels" . | nindent 4 }}
+  annotations:
+    # After the Deployment it scales: Argo CD would otherwise hold the rollout on an HPA with no target.
+    argocd.argoproj.io/sync-wave: "2"
 spec:
   scaleTargetRef: { apiVersion: apps/v1, kind: Deployment, name: {{ include "cp.fullname" . }}-api }
   minReplicas: {{ .Values.api.autoscaling.minReplicas }}
