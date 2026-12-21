@@ -35,6 +35,10 @@ jobs:
           current=$(sed -nE 's/^  tag: "?([^"]+)"?/\1/p' "gitops/envs/$TO/values.yaml")
           [ "$tag" != "$current" ] || { echo "$TO already runs $tag"; exit 0; }
           branch="promote/$TO-$tag"
+          # App and chart commits since the target last changed its tag (read before this branch changes it).
+          since=$(git log -1 --format=%H -S"$current" -- "gitops/envs/$TO/values.yaml")
+          changes=$(git log --oneline --no-merges "$since..HEAD" -- app charts | head -50 | sed 's/^/- /')
+          [ -n "$changes" ] || changes="- (no app or chart commits)"
           git switch -c "$branch"
           sed -i -E "s/^(  tag: ).*/\1\"$tag\"/" "gitops/envs/$TO/values.yaml"
           git config user.name "github-actions[bot]"
@@ -46,7 +50,7 @@ jobs:
             echo
             echo "Changes since $current:"
             echo
-            git log --oneline --no-merges "$(git log -1 --format=%H -S"$current" -- "gitops/envs/$TO/values.yaml")..HEAD" -- app charts | head -50 | sed 's/^/- /'
+            echo "$changes"
             echo
             echo "Merging deploys it. To roll back, revert this pull request."
           } > body.md
