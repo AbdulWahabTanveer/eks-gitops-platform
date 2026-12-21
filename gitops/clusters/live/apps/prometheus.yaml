@@ -14,7 +14,7 @@ spec:
       targetRevision: 31.3.1
       helm:
         releaseName: prometheus
-        valueFiles: [$values/platform/live/prometheus.yaml]
+        valueFiles: [$values/platform/live/prometheus.yaml, $values/platform/live/prometheus-slo.yaml]
     - repoURL: https://github.com/AbdulWahabTanveer/eks-gitops-platform.git
       targetRevision: main
       ref: values
