@@ -1,7 +1,7 @@
 # dev: every merge to main lands here automatically (release.yml updates image.tag).
 environment: dev
 image:
-  tag: "1.0.1-54e09bf"
+  tag: "1.0.2-fbb1e0a"
 api:
   replicas: 1
   logLevel: debug
