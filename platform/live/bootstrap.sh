@@ -52,7 +52,7 @@ EOF
 if ! command -v k3s >/dev/null || ! grep -q "${K3S_VERSION%%+*}" <<<"$(k3s --version)"; then
   curl -sfL https://get.k3s.io | INSTALL_K3S_VERSION="$K3S_VERSION" INSTALL_K3S_SKIP_START=false sh -
 fi
-until k3s kubectl get node >/dev/null 2>&1; do sleep 2; done
+until grep -q . <<<"$(k3s kubectl get node -o name 2>/dev/null)"; do sleep 2; done   # wait for the node to register
 k3s kubectl wait --for=condition=Ready node --all --timeout=180s
 
 # The API server and kubelet must not be reachable from the internet (they require client certs anyway).
