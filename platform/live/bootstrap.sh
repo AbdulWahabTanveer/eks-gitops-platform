@@ -2,6 +2,7 @@
 # Stands up the live demo on one Ubuntu VPS that already runs other things (Docker apps behind nginx).
 #
 #   sudo DOMAIN=demos.example.com EMAIL=you@example.com ./platform/live/bootstrap.sh
+#   (EMAIL is optional: without it the certificates are registered with no address for expiry notices.)
 #
 # What it does, and what it is careful not to touch:
 #   - k3s with its own Traefik and ServiceLB off, so it never binds ports 80/443 (the host's nginx keeps them).
@@ -14,7 +15,7 @@
 set -euo pipefail
 
 : "${DOMAIN:?set DOMAIN, e.g. demos.example.com}"
-: "${EMAIL:?set EMAIL for certificate expiry notices}"
+EMAIL="${EMAIL:-}"
 K3S_VERSION="${K3S_VERSION:-v1.35.12+k3s1}"
 HELM_VERSION="${HELM_VERSION:-v4.3.3}"
 ARGOCD_CHART_VERSION="${ARGOCD_CHART_VERSION:-10.20.12}"
@@ -55,7 +56,11 @@ until k3s kubectl get node >/dev/null 2>&1; do sleep 2; done
 k3s kubectl wait --for=condition=Ready node --all --timeout=180s
 
 # The API server and kubelet must not be reachable from the internet (they require client certs anyway).
+# With ufw on, pods and services still need the host (a pod reaches the API server on the node's 6443),
+# so their ranges are allowed first; ufw appends, so the denies that follow apply only to everyone else.
 if command -v ufw >/dev/null && grep -q "Status: active" <<<"$(ufw status)"; then
+  ufw allow from 10.42.0.0/16 to any comment "k3s pods" >/dev/null
+  ufw allow from 10.43.0.0/16 to any comment "k3s services" >/dev/null
   ufw deny 6443/tcp >/dev/null; ufw deny 10250/tcp >/dev/null
 else
   for p in 6443 10250; do
@@ -99,7 +104,10 @@ log "nginx and TLS for ${HOSTS[*]/%/.$DOMAIN}"
 site=/etc/nginx/sites-available/$DOMAIN
 {
   echo "# Managed by eks-gitops-platform/platform/live/bootstrap.sh"
-  echo "map \$http_upgrade \$connection_upgrade { default upgrade; '' close; }"
+  # Defined once per nginx; skip it if another site on the host already has it.
+  # shellcheck disable=SC2016  # the $ signs are literal nginx variables
+  grep -rqsE 'map[[:space:]]+\$http_upgrade[[:space:]]+\$connection_upgrade' /etc/nginx --exclude="$DOMAIN" ||
+    echo "map \$http_upgrade \$connection_upgrade { default upgrade; '' close; }"
   for h in "${HOSTS[@]}"; do cat <<EOF
 server {
     listen 80;
@@ -122,10 +130,12 @@ EOF
   done
 } > "$site"
 ln -sf "$site" "/etc/nginx/sites-enabled/$DOMAIN"
-nginx -t
+# Never leave the host's nginx with a config it cannot load.
+nginx -t || { rm -f "/etc/nginx/sites-enabled/$DOMAIN"; echo "nginx rejected the new site; removed it"; exit 1; }
 systemctl reload nginx
 domains=(); for h in "${HOSTS[@]}"; do domains+=(-d "$h.$DOMAIN"); done
-certbot --nginx --non-interactive --agree-tos --redirect -m "$EMAIL" "${domains[@]}"
+if [ -n "$EMAIL" ]; then contact=(-m "$EMAIL"); else contact=(--register-unsafely-without-email); fi
+certbot --nginx --non-interactive --agree-tos --redirect "${contact[@]}" --cert-name "course.$DOMAIN" "${domains[@]}"
 
 log "Done. Argo CD is syncing everything from Git:"
 kubectl -n argocd get applications 2>/dev/null || true
