@@ -26,6 +26,10 @@ ingressClass:
 providers:
   kubernetesIngress:
     enabled: true
+    # A NodePort Service has no load balancer address to copy, so report the public name instead;
+    # Ingresses then show an address and Argo CD reports them Healthy.
+    publishedService: { enabled: false }
+    ingressEndpoint: { hostname: demos.bitsaway.com }
   kubernetesCRD:
     enabled: true
 

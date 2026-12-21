@@ -4,9 +4,12 @@ kind: Ingress
 metadata:
   name: {{ include "cp.fullname" . }}
   labels: {{- include "cp.labels" . | nindent 4 }}
-  {{- with .Values.ingress.annotations }}
-  annotations: {{- toYaml . | nindent 4 }}
-  {{- end }}
+  annotations:
+    # Routes go live after the pods they point at, so a rollout never waits on the load balancer.
+    argocd.argoproj.io/sync-wave: "2"
+    {{- with .Values.ingress.annotations }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
 spec:
   ingressClassName: {{ .Values.ingress.className }}
   {{- with .Values.ingress.tls }}
