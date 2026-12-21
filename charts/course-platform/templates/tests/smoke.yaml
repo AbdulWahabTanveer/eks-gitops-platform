@@ -14,10 +14,11 @@ spec:
     - name: smoke
       image: curlimages/curl:8.11.1
       securityContext: { allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
-      # The API answers with seeded courses, and the web page renders them.
+      # The API answers with seeded courses, and the web page renders them. Retries cover the few seconds
+      # a CNI can take to program network policy for pods that have just started.
       command: [sh, -ec]
       args:
         - |
-          curl -fsS http://{{ include "cp.fullname" . }}-api:8080/api/courses | grep -q kubernetes-foundations
-          curl -fsS http://{{ include "cp.fullname" . }}-web/ | grep -q "Kubernetes Foundations"
+          curl -fsS --retry 10 --retry-all-errors --retry-delay 3 --connect-timeout 5 http://{{ include "cp.fullname" . }}-api:8080/api/courses | grep -q kubernetes-foundations
+          curl -fsS --retry 10 --retry-all-errors --retry-delay 3 --connect-timeout 5 http://{{ include "cp.fullname" . }}-web/ | grep -q "Kubernetes Foundations"
           echo smoke test passed

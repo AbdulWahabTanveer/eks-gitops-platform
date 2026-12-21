@@ -119,11 +119,19 @@ jobs:
             docker buildx build --load -t "ghcr.io/abdulwahabtanveer/course-platform-$c:ci" \
               --build-arg APP_VERSION=ci --build-arg GIT_SHA=${{ github.sha }} "app/$c"
           done
-      - name: Scan images for HIGH and CRITICAL vulnerabilities
+      - name: Scan the api image for fixable HIGH and CRITICAL vulnerabilities
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           scan-type: image
           image-ref: ghcr.io/abdulwahabtanveer/course-platform-api:ci
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+      - name: Scan the web image for fixable HIGH and CRITICAL vulnerabilities
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: image
+          image-ref: ghcr.io/abdulwahabtanveer/course-platform-web:ci
           severity: HIGH,CRITICAL
           ignore-unfixed: true
           exit-code: "1"
