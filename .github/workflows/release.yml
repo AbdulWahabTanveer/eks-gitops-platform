@@ -35,13 +35,18 @@ jobs:
         with: { role-to-assume: "${{ vars.AWS_ROLE_ARN }}", aws-region: us-east-1 }
       - if: vars.AWS_ROLE_ARN != ''
         id: ecr
-        run: echo "registry=$(aws sts get-caller-identity --query Account --output text).dkr.ecr.us-east-1.amazonaws.com" >> "$GITHUB_OUTPUT" && aws ecr get-login-password | docker login --username AWS --password-stdin "$(aws sts get-caller-identity --query Account --output text).dkr.ecr.us-east-1.amazonaws.com"
+        run: |
+          registry="$(aws sts get-caller-identity --query Account --output text).dkr.ecr.us-east-1.amazonaws.com"
+          aws ecr get-login-password | docker login --username AWS --password-stdin "$registry"
+          echo "registry=$registry" >> "$GITHUB_OUTPUT"
       - name: Build and push
         run: |
           for c in api web; do
-            tags="-t ghcr.io/abdulwahabtanveer/course-platform-$c:${{ steps.tag.outputs.tag }}"
-            [ -n "${{ steps.ecr.outputs.registry }}" ] && tags="$tags -t ${{ steps.ecr.outputs.registry }}/course-platform-$c:${{ steps.tag.outputs.tag }}"
-            docker buildx build --push --provenance=true --sbom=true $tags \
+            tags=(-t "ghcr.io/abdulwahabtanveer/course-platform-$c:${{ steps.tag.outputs.tag }}")
+            if [ -n "${{ steps.ecr.outputs.registry }}" ]; then
+              tags+=(-t "${{ steps.ecr.outputs.registry }}/course-platform-$c:${{ steps.tag.outputs.tag }}")
+            fi
+            docker buildx build --push --provenance=true --sbom=true "${tags[@]}" \
               --build-arg APP_VERSION=${{ steps.tag.outputs.tag }} --build-arg GIT_SHA=${{ github.sha }} \
               --label org.opencontainers.image.revision=${{ github.sha }} "app/$c"
           done
