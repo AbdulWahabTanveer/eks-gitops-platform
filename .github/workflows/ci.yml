@@ -100,13 +100,11 @@ jobs:
           tflint --init --config "$PWD/.tflint.hcl"
           for env in envs/*/; do tflint --chdir="$env" --config "$PWD/.tflint.hcl" --call-module-type=local; done
         env: { GITHUB_TOKEN: "${{ github.token }}" }
-      - uses: bridgecrewio/checkov-action@99bb2caf247dfd9f03cf984373bc6043d4e32ebf # v12.1347.0
-        with:
-          directory: infra/terraform
-          framework: terraform
-          skip_path: .terraform
-          download_external_modules: false
-          quiet: true
+      - name: checkov
+        working-directory: .
+        run: |
+          docker run --rm -v "$PWD/infra/terraform:/tf" bridgecrew/checkov:3.4.15 \
+            -d /tf --framework terraform --compact --quiet --skip-path .terraform --download-external-modules false
 
   e2e:
     name: End to end on kind
