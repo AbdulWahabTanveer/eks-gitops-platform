@@ -62,6 +62,8 @@ jobs:
         run: |
           curl -fsSL "https://github.com/yannh/kubeconform/releases/download/${KUBECONFORM_VERSION}/kubeconform-linux-amd64.tar.gz" | tar xz -C /usr/local/bin kubeconform
       - run: scripts/validate.sh
+      - name: Third-party charts render with our values (yq is on the runner image)
+        run: scripts/validate-addons.sh
 
   cdk:
     name: AWS CDK (tests, cdk-nag, synth)

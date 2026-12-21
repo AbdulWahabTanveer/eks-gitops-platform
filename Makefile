@@ -1,4 +1,4 @@
-# Everything CI does, runnable locally. Needs Docker; kind, kubectl and helm for the kind-* targets.
+# Everything CI does, runnable locally. Needs Docker; kind, kubectl and helm for the kind-* targets; yq for validate.
 CLUSTER ?= egp
 NS      ?= course-local
 TAG     ?= local
@@ -13,6 +13,7 @@ test:
 
 validate:
 	scripts/validate.sh
+	scripts/validate-addons.sh
 
 tf-validate:
 	docker run --rm -v "$(CURDIR)/infra/terraform:/tf" -w /tf $(TF_IMG) fmt -check -recursive
