@@ -1,0 +1,12 @@
+# Live demo cluster, prod environment. The node is shared with other workloads, so
+# autoscaling is capped low and requests are small.
+clusterName: live-k3s
+ingress:
+  host: course.demos.bitsaway.com
+postgres:
+  enabled: true
+  storageClass: local-path
+api:
+  autoscaling: { maxReplicas: 3 }
+web:
+  autoscaling: { maxReplicas: 3 }

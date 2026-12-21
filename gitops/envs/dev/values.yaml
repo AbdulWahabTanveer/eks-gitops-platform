@@ -1,0 +1,9 @@
+# dev: every merge to main lands here automatically (release.yml updates image.tag).
+environment: dev
+image:
+  tag: "0.0.0-bootstrap"
+api:
+  replicas: 1
+  logLevel: debug
+web:
+  replicas: 1

@@ -1,0 +1,8 @@
+# staging: promoted from dev by pull request (promote.yml). Same shape as prod, smaller.
+environment: staging
+image:
+  tag: "0.0.0-bootstrap"
+api:
+  replicas: 2
+web:
+  replicas: 2

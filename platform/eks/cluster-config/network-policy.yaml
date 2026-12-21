@@ -1,0 +1,9 @@
+# Turns on NetworkPolicy enforcement in the VPC CNI that EKS Auto Mode manages
+# (see "Use network policies with EKS Auto Mode" in the EKS user guide).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: amazon-vpc-cni
+  namespace: kube-system
+data:
+  enable-network-policy-controller: "true"

@@ -1,0 +1,36 @@
+# One Application per environment on this cluster. Values: chart defaults, then the environment
+# (image tag, replicas), then what is specific to EKS (ALB, External Secrets, RDS).
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: course-platform
+  namespace: argocd
+spec:
+  goTemplate: true
+  goTemplateOptions: [missingkey=error]
+  generators:
+    - list:
+        elements:
+          - env: dev
+          - env: staging
+  template:
+    metadata:
+      name: 'course-{{ .env }}'
+      annotations:
+        argocd.argoproj.io/sync-wave: "10"
+    spec:
+      project: default
+      source:
+        repoURL: https://github.com/AbdulWahabTanveer/eks-gitops-platform.git
+        targetRevision: main
+        path: charts/course-platform
+        helm:
+          releaseName: course
+          valueFiles:
+            - ../../gitops/envs/{{ .env }}/values.yaml
+            - ../../gitops/clusters/eks-nonprod/values/{{ .env }}.yaml
+      destination: { server: https://kubernetes.default.svc, namespace: 'course-{{ .env }}' }
+      syncPolicy:
+        automated: { prune: true, selfHeal: true }
+        syncOptions: [CreateNamespace=true, ServerSideApply=true]
+        retry: { limit: 5, backoff: { duration: 10s, factor: 2, maxDuration: 3m } }

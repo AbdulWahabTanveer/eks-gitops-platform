@@ -1,0 +1,19 @@
+{
+  "name": "course-platform-api",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Course catalogue and enrolment API for the eks-gitops-platform reference app",
+  "type": "module",
+  "main": "src/server.js",
+  "engines": { "node": ">=24" },
+  "scripts": {
+    "start": "node src/server.js",
+    "migrate": "node src/migrate.js",
+    "test": "node --test \"test/*.test.js\""
+  },
+  "dependencies": {
+    "pg": "8.23.1",
+    "prom-client": "15.1.3"
+  },
+  "license": "MIT"
+}

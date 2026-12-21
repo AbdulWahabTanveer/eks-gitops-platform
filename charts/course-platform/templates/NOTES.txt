@@ -1,0 +1,9 @@
+course-platform {{ include "cp.tag" . }} is deployed to "{{ .Release.Namespace }}" as the {{ .Values.environment }} environment.
+
+{{- if .Values.ingress.enabled }}
+Open: http{{ if .Values.ingress.tls }}s{{ end }}://{{ .Values.ingress.host }}
+{{- end }}
+
+Check it:
+  kubectl -n {{ .Release.Namespace }} get pods -l app.kubernetes.io/instance={{ .Release.Name }}
+  helm test {{ .Release.Name }} -n {{ .Release.Namespace }}

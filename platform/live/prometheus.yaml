@@ -1,0 +1,50 @@
+# A small Prometheus: annotation-based scraping, two days of data, no Alertmanager on the demo box.
+# On EKS the same job is done by kube-prometheus-stack (platform/eks).
+alertmanager: { enabled: false }
+prometheus-pushgateway: { enabled: false }
+
+kube-state-metrics:
+  enabled: true
+  resources:
+    requests: { cpu: 10m, memory: 32Mi }
+    limits: { memory: 96Mi }
+
+prometheus-node-exporter:
+  enabled: true
+  resources:
+    requests: { cpu: 10m, memory: 16Mi }
+    limits: { memory: 48Mi }
+
+configmapReload:
+  prometheus:
+    resources:
+      requests: { cpu: 5m, memory: 12Mi }
+      limits: { memory: 32Mi }
+
+server:
+  retention: 2d
+  persistentVolume:
+    enabled: true
+    size: 4Gi
+    storageClass: local-path
+  global:
+    scrape_interval: 30s
+    evaluation_interval: 30s
+  resources:
+    requests: { cpu: 50m, memory: 192Mi }
+    limits: { memory: 512Mi }
+
+serverFiles:
+  # Recording rules keep the dashboard cheap to load.
+  recording_rules.yml:
+    groups:
+      - name: course-platform
+        rules:
+          - record: course:http_requests:rate5m
+            expr: sum by (env, route, status) (rate(http_request_duration_seconds_count[5m]))
+          - record: course:http_errors:ratio5m
+            expr: |
+              sum by (env) (rate(http_request_duration_seconds_count{status=~"5.."}[5m]))
+                / clamp_min(sum by (env) (rate(http_request_duration_seconds_count[5m])), 1e-9)
+          - record: course:http_latency_p95:5m
+            expr: histogram_quantile(0.95, sum by (env, le) (rate(http_request_duration_seconds_bucket[5m])))

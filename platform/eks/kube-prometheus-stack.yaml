@@ -1,0 +1,38 @@
+# Pick up every ServiceMonitor and PrometheusRule in the cluster, not only ones labelled for this release.
+prometheus:
+  prometheusSpec:
+    serviceMonitorSelectorNilUsesHelmValues: false
+    ruleSelectorNilUsesHelmValues: false
+    retention: 15d
+    storageSpec:
+      volumeClaimTemplate:
+        spec:
+          accessModes: [ReadWriteOnce]
+          resources: { requests: { storage: 50Gi } }
+grafana:
+  defaultDashboardsTimezone: browser
+  sidecar:
+    dashboards: { enabled: true, searchNamespace: ALL }
+alertmanager:
+  alertmanagerSpec:
+    retention: 120h
+additionalPrometheusRulesMap:
+  course-platform:
+    groups:
+      - name: course-platform
+        rules:
+          - alert: CourseApiHighErrorRate
+            expr: |
+              sum by (env) (rate(http_request_duration_seconds_count{status=~"5.."}[5m]))
+                / clamp_min(sum by (env) (rate(http_request_duration_seconds_count[5m])), 1e-9) > 0.05
+            for: 5m
+            labels: { severity: page }
+            annotations:
+              summary: "More than 5% of {{ $labels.env }} API requests are failing"
+              runbook_url: https://github.com/AbdulWahabTanveer/eks-gitops-platform/blob/main/docs/runbooks/rollback.md
+          - alert: CourseApiSlow
+            expr: histogram_quantile(0.95, sum by (env, le) (rate(http_request_duration_seconds_bucket[5m]))) > 0.5
+            for: 10m
+            labels: { severity: ticket }
+            annotations:
+              summary: "p95 latency in {{ $labels.env }} is above 500 ms"

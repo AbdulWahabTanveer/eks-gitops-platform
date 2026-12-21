@@ -1,0 +1,94 @@
+# Defaults are safe for production; each environment overrides only what differs
+# (see gitops/envs/<env>/values.yaml).
+
+environment: dev          # shown in the app banner and on every metric
+clusterName: local
+
+image:
+  registry: ghcr.io/abdulwahabtanveer
+  tag: ""                 # set per environment by CI; defaults to the chart appVersion
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+
+serviceAccount:
+  create: true
+  # On EKS: eks.amazonaws.com/role-arn for IRSA, if the API needs AWS access.
+  annotations: {}
+
+api:
+  image: { repository: course-platform-api }
+  replicas: 2
+  port: 8080
+  logLevel: info
+  resources:
+    requests: { cpu: 50m, memory: 64Mi }
+    limits: { memory: 192Mi }
+  autoscaling: { enabled: false, minReplicas: 2, maxReplicas: 6, targetCPU: 70 }
+  extraEnv: []
+
+web:
+  image: { repository: course-platform-web }
+  replicas: 2
+  port: 3000
+  resources:
+    requests: { cpu: 50m, memory: 96Mi }
+    limits: { memory: 256Mi }
+  autoscaling: { enabled: false, minReplicas: 2, maxReplicas: 6, targetCPU: 70 }
+
+# Pods are spread across zones first, then nodes. ScheduleAnyway keeps a one-node cluster working.
+spread:
+  enabled: true
+
+podDisruptionBudget:
+  enabled: true            # only rendered when a component runs more than one replica
+
+ingress:
+  enabled: true
+  className: traefik       # "alb" on EKS
+  host: course.local
+  annotations: {}
+  tls: []                  # e.g. [{ secretName: course-tls, hosts: [course.example.com] }]
+
+database:
+  # A Secret with PGHOST, PGPORT, PGDATABASE, PGUSER and PGPASSWORD.
+  # It is never created by this chart, so a password is never in Git or re-rolled on a sync.
+  existingSecret: course-db
+  sslmode: disable         # "require" for RDS
+
+# Syncs the database Secret from AWS Secrets Manager with External Secrets Operator (EKS).
+externalSecret:
+  enabled: false
+  secretStore: aws-secrets-manager
+  remoteKey: ""            # Secrets Manager secret name or ARN
+  refreshInterval: 1h
+
+# A single-instance Postgres for dev and the live demo. Production uses RDS (infra/cdk, infra/terraform).
+postgres:
+  enabled: false
+  image: postgres:17-alpine
+  storage: 1Gi
+  storageClass: ""
+  resources:
+    requests: { cpu: 50m, memory: 64Mi }
+    limits: { memory: 256Mi }
+
+migrations:
+  enabled: true
+  backoffLimit: 2
+
+networkPolicy:
+  enabled: true
+  # Namespaces allowed to reach the web and API pods (the ingress controller's).
+  ingressNamespaceLabels:
+    kubernetes.io/metadata.name: traefik
+  # Extra sources, e.g. the VPC CIDR on EKS, where the ALB sends traffic straight to pod IPs.
+  extraIngressFrom: []   # [{ ipBlock: { cidr: 10.20.0.0/16 } }]
+  # Namespaces allowed to scrape /metrics.
+  monitoringNamespaceLabels:
+    kubernetes.io/metadata.name: monitoring
+
+metrics:
+  podAnnotations: true     # prometheus.io/* for annotation-based scraping
+  serviceMonitor:
+    enabled: false         # for kube-prometheus-stack
+    interval: 30s

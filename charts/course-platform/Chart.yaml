@@ -1,0 +1,14 @@
+apiVersion: v2
+name: course-platform
+description: Course platform (Next.js web, Node API, Postgres) packaged for EKS and any conformant Kubernetes.
+type: application
+version: 1.0.0
+appVersion: "1.0.0"
+kubeVersion: ">=1.29.0-0"
+home: https://github.com/AbdulWahabTanveer/eks-gitops-platform
+sources:
+  - https://github.com/AbdulWahabTanveer/eks-gitops-platform
+maintainers:
+  - name: Abdul Wahab Tanveer
+    url: https://github.com/AbdulWahabTanveer
+keywords: [gitops, argocd, eks, nextjs, postgres]

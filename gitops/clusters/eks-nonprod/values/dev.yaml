@@ -1,0 +1,25 @@
+# EKS nonprod cluster, dev environment.
+clusterName: course-nonprod
+ingress:
+  className: alb
+  host: course-dev.example.com
+  annotations:
+    alb.ingress.kubernetes.io/scheme: internet-facing
+    alb.ingress.kubernetes.io/target-type: ip
+    alb.ingress.kubernetes.io/group.name: course-nonprod       # one ALB shared by this cluster's environments
+    alb.ingress.kubernetes.io/listen-ports: '[{"HTTPS":443}]'
+    alb.ingress.kubernetes.io/ssl-redirect: "443"
+    alb.ingress.kubernetes.io/ssl-policy: ELBSecurityPolicy-TLS13-1-2-2021-06
+    alb.ingress.kubernetes.io/healthcheck-path: /healthz
+    # alb.ingress.kubernetes.io/certificate-arn: arn:aws:acm:us-east-1:<account>:certificate/<id>
+database:
+  sslmode: require
+externalSecret:
+  enabled: true
+  remoteKey: course/dev/db          # created by infra/cdk (DataStack) or infra/terraform
+networkPolicy:
+  # The ALB sends traffic straight to pod IPs from inside the VPC.
+  extraIngressFrom: [{ ipBlock: { cidr: 10.20.0.0/16 } }]
+metrics:
+  podAnnotations: false
+  serviceMonitor: { enabled: true }

@@ -1,0 +1,64 @@
+name: release
+
+# On every merge to main that changes the app: build both images once, tag them with the commit,
+# push to GHCR (and to ECR when an AWS role is configured), then point dev at the new tag.
+# Argo CD sees the commit and rolls dev forward. Nothing here talks to a cluster.
+on:
+  push:
+    branches: [main]
+    paths: [app/**, .github/workflows/release.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: write    # commit the new dev tag
+  packages: write    # push to GHCR
+  id-token: write    # OIDC to AWS for ECR, if configured
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  images:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - id: tag
+        run: echo "tag=1.0.${{ github.run_number }}-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with: { registry: ghcr.io, username: "${{ github.actor }}", password: "${{ secrets.GITHUB_TOKEN }}" }
+      - if: vars.AWS_ROLE_ARN != ''
+        uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with: { role-to-assume: "${{ vars.AWS_ROLE_ARN }}", aws-region: us-east-1 }
+      - if: vars.AWS_ROLE_ARN != ''
+        id: ecr
+        run: echo "registry=$(aws sts get-caller-identity --query Account --output text).dkr.ecr.us-east-1.amazonaws.com" >> "$GITHUB_OUTPUT" && aws ecr get-login-password | docker login --username AWS --password-stdin "$(aws sts get-caller-identity --query Account --output text).dkr.ecr.us-east-1.amazonaws.com"
+      - name: Build and push
+        run: |
+          for c in api web; do
+            tags="-t ghcr.io/abdulwahabtanveer/course-platform-$c:${{ steps.tag.outputs.tag }}"
+            [ -n "${{ steps.ecr.outputs.registry }}" ] && tags="$tags -t ${{ steps.ecr.outputs.registry }}/course-platform-$c:${{ steps.tag.outputs.tag }}"
+            docker buildx build --push --provenance=true --sbom=true $tags \
+              --build-arg APP_VERSION=${{ steps.tag.outputs.tag }} --build-arg GIT_SHA=${{ github.sha }} \
+              --label org.opencontainers.image.revision=${{ github.sha }} "app/$c"
+          done
+
+  deploy-dev:
+    needs: images
+    runs-on: ubuntu-latest
+    environment: dev
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Point dev at the new images
+        run: |
+          sed -i -E 's/^(  tag: ).*/\1"${{ needs.images.outputs.tag }}"/' gitops/envs/dev/values.yaml
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "deploy(dev): ${{ needs.images.outputs.tag }}"
+          git push
+      - run: |
+          echo "### dev → ${{ needs.images.outputs.tag }}" >> "$GITHUB_STEP_SUMMARY"
+          echo "Argo CD syncs within a minute: https://argocd.demos.bitsaway.com/applications/argocd/course-dev" >> "$GITHUB_STEP_SUMMARY"

@@ -1,0 +1,42 @@
+# Traefik behind the host's nginx. The NodePort is reachable on 127.0.0.1 only
+# (k3s runs kube-proxy with --nodeport-addresses=127.0.0.0/8), so nothing bypasses TLS.
+deployment:
+  replicas: 1
+  podAnnotations:
+    prometheus.io/scrape: "true"
+    prometheus.io/port: "9100"
+
+service:
+  type: NodePort
+
+ports:
+  web:
+    nodePort: 30080
+    forwardedHeaders:
+      trustedIPs: [127.0.0.1/32, 10.42.0.0/16]
+  websecure:
+    expose: { default: false }
+
+ingressClass:
+  enabled: true
+  isDefaultClass: true
+  name: traefik
+
+providers:
+  kubernetesIngress:
+    enabled: true
+  kubernetesCRD:
+    enabled: true
+
+logs:
+  access:
+    enabled: true
+    format: json
+
+metrics:
+  prometheus:
+    entryPoint: metrics
+
+resources:
+  requests: { cpu: 20m, memory: 48Mi }
+  limits: { memory: 160Mi }

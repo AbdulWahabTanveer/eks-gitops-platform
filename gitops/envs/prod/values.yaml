@@ -1,0 +1,10 @@
+# prod: promoted from staging (or dev on the live demo) by a reviewed pull request.
+environment: prod
+image:
+  tag: "0.0.0-bootstrap"
+api:
+  replicas: 2
+  autoscaling: { enabled: true, minReplicas: 2, maxReplicas: 6, targetCPU: 70 }
+web:
+  replicas: 2
+  autoscaling: { enabled: true, minReplicas: 2, maxReplicas: 4, targetCPU: 70 }
