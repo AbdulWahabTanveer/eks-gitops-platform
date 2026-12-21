@@ -1,0 +1,47 @@
+# Argo CD on the live demo cluster. Anyone can look (read-only, anonymous); changes only come from Git.
+global:
+  domain: argocd.demos.bitsaway.com
+
+configs:
+  params:
+    server.insecure: true          # TLS ends at the host's nginx
+  cm:
+    users.anonymous.enabled: "true"
+    exec.enabled: "false"
+    statusbadge.enabled: "true"    # the README's live sync and health badges
+    timeout.reconciliation: 60s
+  rbac:
+    policy.default: role:readonly
+    policy.csv: |
+      p, role:readonly, logs, get, */*, allow
+
+dex: { enabled: false }
+notifications: { enabled: false }
+
+server:
+  ingress:
+    enabled: true
+    ingressClassName: traefik
+  resources:
+    requests: { cpu: 20m, memory: 64Mi }
+    limits: { memory: 192Mi }
+
+controller:
+  resources:
+    requests: { cpu: 50m, memory: 192Mi }
+    limits: { memory: 640Mi }
+
+repoServer:
+  resources:
+    requests: { cpu: 20m, memory: 96Mi }
+    limits: { memory: 384Mi }
+
+applicationSet:
+  resources:
+    requests: { cpu: 10m, memory: 48Mi }
+    limits: { memory: 128Mi }
+
+redis:
+  resources:
+    requests: { cpu: 10m, memory: 24Mi }
+    limits: { memory: 96Mi }

@@ -1,0 +1,18 @@
+# Argo CD on EKS. Reached through `kubectl port-forward` or an internal ALB, never a public one.
+configs:
+  params:
+    server.insecure: true
+  cm:
+    exec.enabled: "false"
+    statusbadge.enabled: "true"
+  rbac:
+    policy.default: role:readonly
+dex: { enabled: false }
+controller:
+  resources: { requests: { cpu: 100m, memory: 512Mi }, limits: { memory: 1Gi } }
+repoServer:
+  replicas: 2
+  resources: { requests: { cpu: 50m, memory: 128Mi }, limits: { memory: 512Mi } }
+server:
+  replicas: 2
+redis-ha: { enabled: false }

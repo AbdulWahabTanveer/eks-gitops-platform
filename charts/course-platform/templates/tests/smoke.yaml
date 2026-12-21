@@ -1,0 +1,23 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: {{ include "cp.fullname" . }}-smoke
+  labels: {{- include "cp.selector" (dict "root" . "component" "smoke") | nindent 4 }}
+  annotations:
+    helm.sh/hook: test
+    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+spec:
+  restartPolicy: Never
+  automountServiceAccountToken: false
+  securityContext: { runAsNonRoot: true, runAsUser: 1000, seccompProfile: { type: RuntimeDefault } }
+  containers:
+    - name: smoke
+      image: curlimages/curl:8.11.1
+      securityContext: { allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
+      # The API answers with seeded courses, and the web page renders them.
+      command: [sh, -ec]
+      args:
+        - |
+          curl -fsS http://{{ include "cp.fullname" . }}-api:8080/api/courses | grep -q kubernetes-foundations
+          curl -fsS http://{{ include "cp.fullname" . }}-web/ | grep -q "Kubernetes Foundations"
+          echo smoke test passed

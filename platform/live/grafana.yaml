@@ -1,0 +1,529 @@
+# Grafana for the live demo: anyone can view, nobody can edit without the admin login.
+grafana.ini:
+  server:
+    root_url: https://grafana.demos.bitsaway.com
+  auth.anonymous:
+    enabled: true
+    org_role: Viewer
+  auth:
+    disable_login_form: false
+  users:
+    allow_sign_up: false
+  analytics:
+    reporting_enabled: false
+    check_for_updates: false
+  dashboards:
+    default_home_dashboard_path: /var/lib/grafana/dashboards/default/course-platform.json
+
+ingress:
+  enabled: true
+  ingressClassName: traefik
+  hosts: [grafana.demos.bitsaway.com]
+
+persistence: { enabled: false }   # dashboards and the data source are provisioned from Git
+
+resources:
+  requests: { cpu: 20m, memory: 96Mi }
+  limits: { memory: 256Mi }
+
+datasources:
+  datasources.yaml:
+    apiVersion: 1
+    datasources:
+      - name: Prometheus
+        uid: prometheus
+        type: prometheus
+        url: http://prometheus-server.monitoring.svc
+        isDefault: true
+
+dashboardProviders:
+  dashboardproviders.yaml:
+    apiVersion: 1
+    providers:
+      - name: default
+        folder: Course Platform
+        type: file
+        disableDeletion: true
+        editable: false
+        options: { path: /var/lib/grafana/dashboards/default }
+
+# Same JSON as platform/dashboards/course-platform.json (import it into any Grafana).
+dashboards:
+  default:
+    course-platform:
+      json: |
+        {
+          "uid": "course-platform",
+          "title": "Course Platform: service health",
+          "tags": [
+            "course-platform",
+            "red"
+          ],
+          "timezone": "browser",
+          "schemaVersion": 41,
+          "refresh": "30s",
+          "time": {
+            "from": "now-3h",
+            "to": "now"
+          },
+          "templating": {
+            "list": [
+              {
+                "name": "env",
+                "type": "query",
+                "datasource": {
+                  "type": "prometheus",
+                  "uid": "prometheus"
+                },
+                "query": {
+                  "query": "label_values(course_api_build_info, env)",
+                  "refId": "q"
+                },
+                "refresh": 2,
+                "includeAll": true,
+                "multi": true,
+                "current": {
+                  "text": "All",
+                  "value": "$__all"
+                }
+              }
+            ]
+          },
+          "annotations": {
+            "list": [
+              {
+                "name": "Deploys",
+                "datasource": {
+                  "type": "prometheus",
+                  "uid": "prometheus"
+                },
+                "enable": true,
+                "iconColor": "#8a5cf6",
+                "expr": "changes(course_api_build_info{env=~\"$env\"}[2m]) > 0",
+                "titleFormat": "New version",
+                "textFormat": "{{version}} in {{env}}"
+              }
+            ]
+          },
+          "panels": [
+            {
+              "id": 1,
+              "type": "stat",
+              "title": "Requests / s",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "gridPos": {
+                "x": 0,
+                "y": 0,
+                "w": 6,
+                "h": 4
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "reqps",
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "color": "blue",
+                        "value": null
+                      }
+                    ]
+                  },
+                  "color": {
+                    "mode": "thresholds"
+                  }
+                },
+                "overrides": []
+              },
+              "options": {
+                "reduceOptions": {
+                  "calcs": [
+                    "lastNotNull"
+                  ]
+                },
+                "colorMode": "background",
+                "graphMode": "area"
+              },
+              "targets": [
+                {
+                  "refId": "A",
+                  "expr": "sum(course:http_requests:rate5m{env=~\"$env\"})"
+                }
+              ]
+            },
+            {
+              "id": 2,
+              "type": "stat",
+              "title": "Error ratio (5xx)",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "gridPos": {
+                "x": 6,
+                "y": 0,
+                "w": 6,
+                "h": 4
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "percentunit",
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "color": "green",
+                        "value": null
+                      },
+                      {
+                        "color": "orange",
+                        "value": 0.01
+                      },
+                      {
+                        "color": "red",
+                        "value": 0.05
+                      }
+                    ]
+                  },
+                  "color": {
+                    "mode": "thresholds"
+                  }
+                },
+                "overrides": []
+              },
+              "options": {
+                "reduceOptions": {
+                  "calcs": [
+                    "lastNotNull"
+                  ]
+                },
+                "colorMode": "background",
+                "graphMode": "area"
+              },
+              "targets": [
+                {
+                  "refId": "A",
+                  "expr": "max(course:http_errors:ratio5m{env=~\"$env\"})"
+                }
+              ]
+            },
+            {
+              "id": 3,
+              "type": "stat",
+              "title": "p95 latency",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "gridPos": {
+                "x": 12,
+                "y": 0,
+                "w": 6,
+                "h": 4
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "s",
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "color": "green",
+                        "value": null
+                      },
+                      {
+                        "color": "orange",
+                        "value": 0.25
+                      },
+                      {
+                        "color": "red",
+                        "value": 1
+                      }
+                    ]
+                  },
+                  "color": {
+                    "mode": "thresholds"
+                  }
+                },
+                "overrides": []
+              },
+              "options": {
+                "reduceOptions": {
+                  "calcs": [
+                    "lastNotNull"
+                  ]
+                },
+                "colorMode": "background",
+                "graphMode": "area"
+              },
+              "targets": [
+                {
+                  "refId": "A",
+                  "expr": "max(course:http_latency_p95:5m{env=~\"$env\"})"
+                }
+              ]
+            },
+            {
+              "id": 4,
+              "type": "stat",
+              "title": "Enrolments (24h)",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "gridPos": {
+                "x": 18,
+                "y": 0,
+                "w": 6,
+                "h": 4
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "short",
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "color": "purple",
+                        "value": null
+                      }
+                    ]
+                  },
+                  "color": {
+                    "mode": "thresholds"
+                  }
+                },
+                "overrides": []
+              },
+              "options": {
+                "reduceOptions": {
+                  "calcs": [
+                    "lastNotNull"
+                  ]
+                },
+                "colorMode": "background",
+                "graphMode": "area"
+              },
+              "targets": [
+                {
+                  "refId": "A",
+                  "expr": "sum(increase(course_enrollments_total{env=~\"$env\"}[24h]))"
+                }
+              ]
+            },
+            {
+              "id": 5,
+              "type": "timeseries",
+              "title": "Requests by route",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "gridPos": {
+                "x": 0,
+                "y": 4,
+                "w": 12,
+                "h": 8
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "reqps",
+                  "custom": {
+                    "lineWidth": 2,
+                    "fillOpacity": 8
+                  }
+                },
+                "overrides": []
+              },
+              "options": {
+                "legend": {
+                  "displayMode": "list",
+                  "placement": "bottom"
+                },
+                "tooltip": {
+                  "mode": "multi"
+                }
+              },
+              "targets": [
+                {
+                  "refId": "A",
+                  "expr": "sum by (env, route) (rate(http_request_duration_seconds_count{env=~\"$env\"}[5m]))",
+                  "legendFormat": "{{env}} {{route}}"
+                }
+              ]
+            },
+            {
+              "id": 6,
+              "type": "timeseries",
+              "title": "Latency p50 / p95 / p99",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "gridPos": {
+                "x": 12,
+                "y": 4,
+                "w": 12,
+                "h": 8
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "s",
+                  "custom": {
+                    "lineWidth": 2,
+                    "fillOpacity": 8
+                  }
+                },
+                "overrides": []
+              },
+              "options": {
+                "legend": {
+                  "displayMode": "list",
+                  "placement": "bottom"
+                },
+                "tooltip": {
+                  "mode": "multi"
+                }
+              },
+              "targets": [
+                {
+                  "refId": "B",
+                  "expr": "histogram_quantile(0.50, sum by (env, le) (rate(http_request_duration_seconds_bucket{env=~\"$env\"}[5m])))",
+                  "legendFormat": "{{env}} p50"
+                },
+                {
+                  "refId": "A",
+                  "expr": "histogram_quantile(0.95, sum by (env, le) (rate(http_request_duration_seconds_bucket{env=~\"$env\"}[5m])))",
+                  "legendFormat": "{{env}} p95"
+                },
+                {
+                  "refId": "C",
+                  "expr": "histogram_quantile(0.99, sum by (env, le) (rate(http_request_duration_seconds_bucket{env=~\"$env\"}[5m])))",
+                  "legendFormat": "{{env}} p99"
+                }
+              ]
+            },
+            {
+              "id": 7,
+              "type": "timeseries",
+              "title": "Available replicas",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "gridPos": {
+                "x": 0,
+                "y": 12,
+                "w": 12,
+                "h": 7
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "short",
+                  "custom": {
+                    "lineWidth": 2,
+                    "fillOpacity": 8
+                  }
+                },
+                "overrides": []
+              },
+              "options": {
+                "legend": {
+                  "displayMode": "list",
+                  "placement": "bottom"
+                },
+                "tooltip": {
+                  "mode": "multi"
+                }
+              },
+              "targets": [
+                {
+                  "refId": "A",
+                  "expr": "sum by (namespace, deployment) (kube_deployment_status_replicas_available{namespace=~\"course-.*\"})",
+                  "legendFormat": "{{namespace}} {{deployment}}"
+                }
+              ]
+            },
+            {
+              "id": 8,
+              "type": "timeseries",
+              "title": "Memory working set",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "gridPos": {
+                "x": 12,
+                "y": 12,
+                "w": 12,
+                "h": 7
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "bytes",
+                  "custom": {
+                    "lineWidth": 2,
+                    "fillOpacity": 8
+                  }
+                },
+                "overrides": []
+              },
+              "options": {
+                "legend": {
+                  "displayMode": "list",
+                  "placement": "bottom"
+                },
+                "tooltip": {
+                  "mode": "multi"
+                }
+              },
+              "targets": [
+                {
+                  "refId": "A",
+                  "expr": "sum by (namespace, pod) (container_memory_working_set_bytes{namespace=~\"course-.*\", container!=\"\"})",
+                  "legendFormat": "{{pod}}"
+                }
+              ]
+            },
+            {
+              "id": 9,
+              "type": "table",
+              "title": "Running versions",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "gridPos": {
+                "x": 0,
+                "y": 19,
+                "w": 24,
+                "h": 6
+              },
+              "targets": [
+                {
+                  "refId": "A",
+                  "expr": "count by (env, version, commit, pod) (course_api_build_info{env=~\"$env\"} * on (pod) group_left() kube_pod_info)",
+                  "format": "table",
+                  "instant": true
+                }
+              ],
+              "options": {
+                "showHeader": true
+              },
+              "transformations": [
+                {
+                  "id": "organize",
+                  "options": {
+                    "excludeByName": {
+                      "Time": true,
+                      "Value": true
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        }

@@ -1,0 +1,31 @@
+{
+  "name": "eks-gitops-platform-cdk",
+  "version": "1.0.0",
+  "private": true,
+  "description": "AWS CDK (TypeScript) for the EKS platform: VPC, EKS, RDS, ECR and GitHub OIDC",
+  "bin": {
+    "platform": "bin/platform.ts"
+  },
+  "scripts": {
+    "build": "tsc --noEmit",
+    "test": "jest",
+    "synth": "cdk synth -q -c stage=nonprod -c account=111111111111 && cdk synth -q -c stage=prod -c account=111111111111",
+    "cdk": "cdk"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "@aws-cdk/lambda-layer-kubectl-v35": "^2.2.2",
+    "aws-cdk-lib": "^2.279.0",
+    "cdk-nag": "^3.1.0",
+    "constructs": "^10.8.1"
+  },
+  "devDependencies": {
+    "@types/jest": "^30.0.0",
+    "@types/node": "^24.19.5",
+    "aws-cdk": "^2.1151.0",
+    "jest": "^30.5.2",
+    "ts-jest": "^29.4.15",
+    "ts-node": "^10.9.2",
+    "typescript": "^5.9.3"
+  }
+}

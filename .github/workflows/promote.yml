@@ -1,0 +1,51 @@
+name: promote
+
+# Promotion is a pull request that copies one environment's image tag to the next.
+# Reviewing and merging it is the approval; Argo CD deploys the merge. Rolling back is reverting it.
+on:
+  workflow_dispatch:
+    inputs:
+      from:
+        description: Environment to promote from
+        type: choice
+        options: [dev, staging]
+        default: dev
+      to:
+        description: Environment to promote to
+        type: choice
+        options: [staging, prod]
+        default: prod
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  pr:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Open the promotion pull request
+        env: { GH_TOKEN: "${{ github.token }}", FROM: "${{ inputs.from }}", TO: "${{ inputs.to }}" }
+        run: |
+          [ "$FROM" != "$TO" ] || { echo "::error::from and to are the same"; exit 1; }
+          tag=$(sed -nE 's/^  tag: "?([^"]+)"?/\1/p' "gitops/envs/$FROM/values.yaml")
+          current=$(sed -nE 's/^  tag: "?([^"]+)"?/\1/p' "gitops/envs/$TO/values.yaml")
+          [ "$tag" != "$current" ] || { echo "$TO already runs $tag"; exit 0; }
+          branch="promote/$TO-$tag"
+          git switch -c "$branch"
+          sed -i -E "s/^(  tag: ).*/\1\"$tag\"/" "gitops/envs/$TO/values.yaml"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "deploy($TO): $tag"
+          git push -u origin "$branch"
+          {
+            echo "Promotes **$tag** from $FROM to $TO (was $current)."
+            echo
+            echo "Changes since $current:"
+            echo
+            git log --oneline --no-merges "$(git log -1 --format=%H -S"$current" -- "gitops/envs/$TO/values.yaml")..HEAD" -- app charts | head -50 | sed 's/^/- /'
+            echo
+            echo "Merging deploys it. To roll back, revert this pull request."
+          } > body.md
+          gh pr create --base main --head "$branch" --title "deploy($TO): $tag" --body-file body.md

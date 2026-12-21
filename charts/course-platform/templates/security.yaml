@@ -1,0 +1,122 @@
+{{- if .Values.serviceAccount.create }}
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ include "cp.fullname" . }}
+  labels: {{- include "cp.labels" . | nindent 4 }}
+  {{- with .Values.serviceAccount.annotations }}
+  annotations: {{- toYaml . | nindent 4 }}
+  {{- end }}
+automountServiceAccountToken: false
+{{- end }}
+{{- if .Values.externalSecret.enabled }}
+---
+# The database credentials live in AWS Secrets Manager; External Secrets copies them in.
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: {{ .Values.database.existingSecret }}
+  labels: {{- include "cp.labels" . | nindent 4 }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "-2"
+spec:
+  refreshInterval: {{ .Values.externalSecret.refreshInterval }}
+  secretStoreRef: { kind: ClusterSecretStore, name: {{ .Values.externalSecret.secretStore }} }
+  target:
+    name: {{ .Values.database.existingSecret }}
+    template:
+      data:
+        PGHOST: "{{ `{{ .host }}` }}"
+        PGPORT: "{{ `{{ .port }}` }}"
+        PGDATABASE: "{{ `{{ .dbname }}` }}"
+        PGUSER: "{{ `{{ .username }}` }}"
+        PGPASSWORD: "{{ `{{ .password }}` }}"
+  dataFrom:
+    - extract: { key: {{ required "externalSecret.remoteKey is required" .Values.externalSecret.remoteKey | quote }} }
+{{- end }}
+{{- if .Values.networkPolicy.enabled }}
+{{- $api := dict "root" . "component" "api" -}}
+{{- $web := dict "root" . "component" "web" }}
+---
+# Nothing reaches these pods unless a rule below allows it.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "cp.fullname" . }}-default-deny
+  labels: {{- include "cp.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels: { app.kubernetes.io/instance: {{ .Release.Name }} }
+  policyTypes: [Ingress]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "cp.fullname" . }}-web
+  labels: {{- include "cp.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels: {{- include "cp.selector" $web | nindent 6 }}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels: {{- toYaml .Values.networkPolicy.ingressNamespaceLabels | nindent 14 }}
+        - podSelector:
+            matchLabels: {{- include "cp.selector" (dict "root" . "component" "smoke") | nindent 14 }}
+        {{- with .Values.networkPolicy.extraIngressFrom }}{{ toYaml . | nindent 8 }}{{ end }}
+      ports: [{ port: {{ .Values.web.port }} }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "cp.fullname" . }}-api
+  labels: {{- include "cp.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels: {{- include "cp.selector" $api | nindent 6 }}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels: {{- include "cp.selector" $web | nindent 14 }}
+        - namespaceSelector:
+            matchLabels: {{- toYaml .Values.networkPolicy.ingressNamespaceLabels | nindent 14 }}
+        - namespaceSelector:
+            matchLabels: {{- toYaml .Values.networkPolicy.monitoringNamespaceLabels | nindent 14 }}
+        - podSelector:
+            matchLabels: {{- include "cp.selector" (dict "root" . "component" "smoke") | nindent 14 }}
+        {{- with .Values.networkPolicy.extraIngressFrom }}{{ toYaml . | nindent 8 }}{{ end }}
+      ports: [{ port: {{ .Values.api.port }} }]
+{{- if .Values.postgres.enabled }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "cp.fullname" . }}-postgres
+  labels: {{- include "cp.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels: {{- include "cp.selector" (dict "root" . "component" "postgres") | nindent 6 }}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels: {{- include "cp.selector" $api | nindent 14 }}
+        - podSelector:
+            matchLabels: {{- include "cp.selector" (dict "root" . "component" "migrate") | nindent 14 }}
+      ports: [{ port: 5432 }]
+{{- end }}
+{{- end }}
+{{- if .Values.metrics.serviceMonitor.enabled }}
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: {{ include "cp.fullname" . }}-api
+  labels: {{- include "cp.labels" . | nindent 4 }}
+spec:
+  selector:
+    matchLabels: { app.kubernetes.io/instance: {{ .Release.Name }}, app.kubernetes.io/component: api }
+  endpoints: [{ port: http, path: /metrics, interval: {{ .Values.metrics.serviceMonitor.interval }} }]
+{{- end }}

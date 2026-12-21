@@ -1,0 +1,18 @@
+# ClusterSecretStore, the Auto Mode ALB IngressClass and network policy enforcement.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: cluster-config
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "-7"
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/AbdulWahabTanveer/eks-gitops-platform.git
+    targetRevision: main
+    path: platform/eks/cluster-config
+  destination: { server: https://kubernetes.default.svc }
+  syncPolicy:
+    automated: { prune: true, selfHeal: true }
+    syncOptions: [ServerSideApply=true]

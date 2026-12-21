@@ -1,0 +1,16 @@
+# Bootstrap: the only manifest applied by hand. Everything else is in Git under apps/.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: root
+  namespace: argocd
+  finalizers: [resources-finalizer.argocd.argoproj.io]
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/AbdulWahabTanveer/eks-gitops-platform.git
+    targetRevision: main
+    path: gitops/clusters/live/apps
+  destination: { server: https://kubernetes.default.svc, namespace: argocd }
+  syncPolicy:
+    automated: { prune: true, selfHeal: true }
