@@ -1,26 +1,34 @@
-# Roll back
+# Errors are up, or a release went bad
 
-## The fast way: revert in Git
-
-The release that broke things arrived through a commit that changed `gitops/envs/<env>/values.yaml`. Revert it:
+Check whether it started with a deploy: Argo CD, the environment's application, History. If it did, roll back first and look for the cause afterwards.
 
 ```bash
-git log --oneline -- gitops/envs/prod/values.yaml | head   # find "deploy(prod): 1.0.N-sha"
-git revert <commit> && git push                            # or press "Revert" on the promotion PR
+git log --oneline -5 -- gitops/envs/prod/values.yaml     # "deploy(prod): 1.0.N-sha"
+git revert <commit> && git push                          # or Revert on the promotion PR
 ```
 
-Argo CD rolls the Deployments back to the previous image, keeping capacity (`maxUnavailable: 0`). Expect 1 to 2 minutes.
+Argo CD brings the old pods back without dropping capacity.
 
-## Faster, during an incident: Argo CD history
+Don't use Rollback in the Argo CD UI. It needs auto-sync off, and the ApplicationSet that owns these applications turns it back on, so the bad version returns.
 
-In the Argo CD UI, open the Application → History and Rollback → pick the last healthy revision. Argo CD pauses auto-sync when you do this, so **follow up with the Git revert** and re-enable auto-sync, or the next commit will roll forward again.
+Rolling back is safe across migrations as long as they only add things. A migration that drops or renames a column needs two releases: stop using it, then remove it.
 
-## If a database migration was involved
+## A migration failed
 
-Migrations only add (new tables or nullable columns, backfills done in code), so the previous version keeps working against the new schema and rolling back the image is safe. A migration that drops or renames something ships in two releases: first stop using it, then remove it.
-
-If a migration fails, the sync stops at wave 0 and the old pods keep serving. Read the Job's logs:
+The sync is stuck and the old pods are serving, so there's time.
 
 ```bash
 kubectl -n course-prod logs job/course-course-platform-migrate
 ```
+
+## It wasn't a deploy
+
+```bash
+kubectl -n course-prod get pods,hpa
+kubectl -n course-prod describe pod <pod>       # OOMKilled, failed probes
+kubectl -n course-prod logs deploy/course-course-platform-api | jq 'select(.level=="error")'
+```
+
+Pods that are running but not ready usually can't reach Postgres: `/readyz` runs a query and `/healthz` doesn't. On EKS with CDK, check whether the [password just rotated](rotate-database-password.md).
+
+Grafana's "Course Platform: service health" shows which route is failing.

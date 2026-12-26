@@ -1,8 +1,8 @@
-# Rotate a database password
+# Change a database password
 
-## EKS, CDK-built
+The API reads the password when it starts, so every path ends with a restart.
 
-Secrets Manager rotates `course/<env>/db` every 30 days on its own. To rotate now:
+**EKS, built with CDK.** Secrets Manager rotates it every 30 days by itself. To do it now, or to pick up a rotation that just happened (skip the first line):
 
 ```bash
 aws secretsmanager rotate-secret --secret-id course/prod/db
@@ -10,18 +10,13 @@ kubectl -n course-prod annotate externalsecret course-db force-sync="$(date +%s)
 kubectl -n course-prod rollout restart deploy/course-course-platform-api
 ```
 
-## EKS, Terraform-built
+**EKS, built with Terraform.** Raise `db_password_version` in the module call and apply. Then the two `kubectl` lines above.
 
-The password is write-only. Bump `db_password_version` in the module call and apply; Terraform writes the new password to RDS and to the secret in the same run. Then force-sync and restart as above.
-
-## Live demo
+**Live server.** New connections fail between the second and the last command, so be quick.
 
 ```bash
-kubectl -n course-prod create secret generic course-db --dry-run=client -o yaml \
-  --from-literal=PGHOST=course-course-platform-postgres --from-literal=PGPORT=5432 \
-  --from-literal=PGDATABASE=courses --from-literal=PGUSER=courses --from-literal=PGPASSWORD="$(openssl rand -hex 24)" \
-  | kubectl apply -f -
-kubectl -n course-prod exec sts/course-course-platform-postgres -- \
-  psql -U courses -c "alter user courses password '<the same password>'"
+PW=$(openssl rand -hex 24)
+kubectl -n course-prod exec sts/course-course-platform-postgres -- psql -U courses -c "alter user courses password '$PW'"
+kubectl -n course-prod patch secret course-db -p "{\"stringData\":{\"PGPASSWORD\":\"$PW\"}}"
 kubectl -n course-prod rollout restart deploy/course-course-platform-api
 ```

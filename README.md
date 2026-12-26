@@ -1,136 +1,63 @@
 # eks-gitops-platform
 
-A production-style platform for a web application on **AWS EKS**, deployed with **Helm** and **Argo CD**, with the infrastructure written twice: in **AWS CDK** (TypeScript) and in **Terraform**. It ships with a small course platform (Next.js, Node.js, Postgres) so there is something real to deploy, scale, break and roll back.
-
 [![ci](https://github.com/AbdulWahabTanveer/eks-gitops-platform/actions/workflows/ci.yml/badge.svg)](https://github.com/AbdulWahabTanveer/eks-gitops-platform/actions/workflows/ci.yml)
 [![prod](https://argocd.demos.bitsaway.com/api/badge?name=course-prod&revision=true&showAppName=true)](https://argocd.demos.bitsaway.com/applications/argocd/course-prod)
-[![dev](https://argocd.demos.bitsaway.com/api/badge?name=course-dev&revision=true&showAppName=true)](https://argocd.demos.bitsaway.com/applications/argocd/course-dev)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-This is a reference project: a working example of how I set up delivery for a team, not a product.
+A small course site (Next.js, a Node API, Postgres) and everything it takes to run it with GitOps: a Helm chart, Argo CD, GitHub Actions, and the AWS side in both CDK and Terraform.
 
-## See it running
+It's running, and you can look around without logging in:
 
-The same chart and GitOps flow run live on a single-node k3s cluster (the EKS version is in `infra/`; see [ADR 0005](docs/adr/0005-live-demo-on-k3s.md) for why the public demo is not on EKS).
+- the site in [prod](https://course.demos.bitsaway.com) and [dev](https://course-dev.demos.bitsaway.com). The bar at the top says which build and pod answered.
+- [Argo CD](https://argocd.demos.bitsaway.com), read-only
+- [Grafana](https://grafana.demos.bitsaway.com), read-only
 
-| | |
-|---|---|
-| App, prod | https://course.demos.bitsaway.com |
-| App, dev | https://course-dev.demos.bitsaway.com |
-| Argo CD (read-only, no login) | https://argocd.demos.bitsaway.com |
-| Grafana (read-only, no login) | https://grafana.demos.bitsaway.com |
+What you see there is k3s on one server, not EKS. Two EKS clusters with databases and NAT gateways would cost me around a thousand dollars a month to sit idle. The chart, the Argo CD setup and the pipeline are the same ones; the AWS code in [`infra/`](infra) is tested in CI and isn't deployed anywhere.
 
-The bar under the app's header shows which build, commit and pod served the page. Merge a change and watch it move from dev to prod.
+## From a commit to prod
 
-## What it covers
+Merging a change under `app/` builds both images once and commits the new tag to [`gitops/envs/dev/values.yaml`](gitops/envs/dev/values.yaml). Argo CD sees the commit and updates dev within a minute or so.
 
-| Area | How |
-|---|---|
-| Infrastructure as code | [`infra/cdk`](infra/cdk): VPC, EKS, RDS, ECR, GitHub OIDC in TypeScript, with assertion tests and cdk-nag. [`infra/terraform`](infra/terraform): the same platform as a reusable module with `nonprod` and `prod` roots. |
-| EKS | Kubernetes 1.35 on **EKS Auto Mode**, envelope-encrypted Secrets (KMS), all control-plane logs, private node networking, a public API endpoint limited to admin CIDRs, and access entries instead of the `aws-auth` ConfigMap. |
-| GitOps | Argo CD app-of-apps per cluster, an ApplicationSet per environment, sync waves (secrets, then the database, then migrations, then the app), and Argo CD managing its own upgrades. |
-| Helm | One chart for every environment: probes, graceful shutdown, PodDisruptionBudgets, HPA, topology spread, restricted security context, default-deny NetworkPolicies, and a migration Job that blocks a bad release. |
-| CI/CD | GitHub Actions: tests against real Postgres, chart rendering and schema validation for every cluster and environment, a kind cluster end-to-end test, Trivy and checkov scans, images tagged by commit, dev deployed on merge, prod promoted by pull request. |
-| Environments | dev, staging and prod: dev updates on every merge, staging and prod by a reviewed PR. Rollback is `git revert`. |
-| Secrets | Nothing secret in Git. RDS credentials are generated into Secrets Manager and synced by External Secrets with EKS Pod Identity. Terraform writes the password as write-only, so it is not in state. |
-| Security | GitHub to AWS with OIDC (no stored keys), immutable ECR tags with scan on push, non-root read-only containers, network policies, `rds.force_ssl`, flow logs. |
-| Observability | Prometheus RED metrics from the API, recording rules, a provisioned Grafana dashboard, alert rules with runbook links, JSON logs. |
+For prod I run the **promote** workflow. It opens a pull request that changes one line, the image tag, and lists the commits that come with it. Merging deploys it and reverting it rolls back. The pipeline has no cluster credentials at any point.
 
-## Ten-minute tour for reviewers
+Inside a deploy, sync waves set the order: secrets, then the migration job, then the new pods. If a migration fails, the sync stops there and the old version keeps serving. [`migrate-job.yaml`](charts/course-platform/templates/migrate-job.yaml) and [`api.yaml`](charts/course-platform/templates/api.yaml) are the two templates worth reading.
 
-1. [`docs/architecture.md`](docs/architecture.md): the diagrams.
-2. [`charts/course-platform/templates/api.yaml`](charts/course-platform/templates/api.yaml) and [`migrate-job.yaml`](charts/course-platform/templates/migrate-job.yaml): what "production-ready" means here.
-3. [`infra/cdk/lib/cluster-stack.ts`](infra/cdk/lib/cluster-stack.ts) and its tests in [`infra/cdk/test/platform.test.ts`](infra/cdk/test/platform.test.ts).
-4. [`infra/terraform/modules/platform/main.tf`](infra/terraform/modules/platform/main.tf): the same thing in Terraform.
-5. [`gitops/`](gitops): what Argo CD deploys where.
-6. [`.github/workflows/`](.github/workflows): how a commit gets to prod.
-7. [`docs/adr/`](docs/adr): the decisions and what they cost.
+## Where things are
 
-## Repository layout
+`gitops/clusters/<cluster>/apps` is what each cluster runs, including Argo CD itself. `gitops/envs` is what differs between dev, staging and prod. `platform/` has the values for the third-party charts, and [`platform/live/bootstrap.sh`](platform/live/bootstrap.sh) sets up the live server from nothing.
 
-```
-app/api                 Node.js API: courses, enrolments, /metrics, graceful shutdown, migrations
-app/web                 Next.js front end (server-rendered, standalone image)
-charts/course-platform  The Helm chart every environment uses
-gitops/envs/<env>       What changes per environment (image tag, replicas, autoscaling)
-gitops/clusters/<name>  What each cluster runs: an app-of-apps root and per-cluster values
-platform/eks            Add-on values and cluster config for EKS (External Secrets, monitoring, ALB class)
-platform/live           The live demo: k3s bootstrap, Traefik, Prometheus, Grafana, Argo CD values
-infra/cdk               AWS CDK (TypeScript): Network, Cluster, Data and CI stacks
-infra/terraform         Terraform: platform and ci modules, nonprod / prod / ci roots
-scripts/validate.sh     Renders and schema-checks every manifest (used by CI and `make validate`)
-docs/                   Architecture, ADRs, runbooks, costs
-```
+## Try it
 
-## How a change reaches production
-
-```mermaid
-flowchart LR
-  PR[Pull request] -->|ci.yml: tests, scans, kind e2e| Main[merge to main]
-  Main -->|release.yml| Img[images tagged 1.0.N-sha<br/>GHCR / ECR]
-  Img -->|commit tag to gitops/envs/dev| Dev[Argo CD syncs dev]
-  Dev -->|promote.yml opens a PR| Review[review + merge]
-  Review --> Prod[Argo CD syncs prod]
-  Prod -.->|bad release| Revert[git revert the promotion PR]
-  Revert -.-> Prod
-```
-
-No pipeline holds cluster credentials. CI only writes to Git and the registry; Argo CD pulls.
-
-## Run it locally
-
-Needs Docker, [kind](https://kind.sigs.k8s.io), kubectl and Helm.
+With Docker, kind, kubectl and Helm:
 
 ```bash
-make kind-up      # kind cluster, build both images, install the chart with in-cluster Postgres, run helm test
-make kind-open    # port-forward the web app to http://localhost:8080
+make kind-up      # builds the images, installs the chart with Postgres, runs a smoke test
+make kind-open    # http://localhost:8080
 make kind-down
 ```
 
-Checks CI runs, locally:
+`make test validate tf-validate` runs most of what CI runs. `make validate` renders the chart for every cluster and also renders Traefik, Grafana and the rest at their pinned versions with my values. I added that after a Traefik upgrade renamed a setting and I found out from a failed sync.
+
+For AWS, pick one tool per account:
 
 ```bash
-make test         # API tests (set DATABASE_URL for the Postgres integration test) and CDK assertions
-make validate     # render and schema-check every cluster/environment combination
-make tf-validate  # terraform fmt + validate in Docker
+cd infra/cdk && npm ci && npx cdk bootstrap
+npx cdk deploy --all -c stage=nonprod -c adminCidrs=<your-ip>/32 -c adminRoleArns=<admin-role-arn>
 ```
-
-## Deploy to AWS
-
-Both paths create the same thing. Pick one per account.
-
-**CDK**
 
 ```bash
-cd infra/cdk && npm ci
-npx cdk bootstrap
-npx cdk deploy --all -c stage=nonprod -c adminCidrs=203.0.113.10/32 -c adminRoleArns=arn:aws:iam::<account>:role/<admin-role>
+cd infra/terraform/envs/nonprod    # and envs/ci for the registries
+terraform init -backend-config="bucket=<state-bucket>" && terraform apply
 ```
 
-**Terraform**
+Then fill in the certificate ARN and host names in `gitops/clusters/eks-*/values`, and set the `AWS_ROLE_ARN` repository variable if releases should also push to ECR.
 
-```bash
-cd infra/terraform/envs/ci      && terraform init -backend-config="bucket=<state-bucket>" && terraform apply
-cd ../nonprod                   && terraform init -backend-config="bucket=<state-bucket>" && terraform apply
-```
+## Not finished
 
-Then point Argo CD at the cluster's folder (both tools do this for you): `gitops/clusters/eks-nonprod/apps`. Set the ACM certificate ARN and host names in `gitops/clusters/eks-*/values/*.yaml`, and the `AWS_ROLE_ARN` repository variable (an output of the CI stack) so releases also push to ECR. Costs are in [`docs/cost.md`](docs/cost.md).
+- On EKS with CDK, the database password rotates every 30 days, but the pods only read it at start. Someone has to restart them, and that should be automatic before anyone relies on it.
+- The API encrypts its RDS connection but doesn't verify the server certificate.
+- Network policies cover incoming traffic only. Pods can still call out to anything.
+- The live server is one node with an in-cluster Postgres and no backups. The data is throwaway.
 
-## Run the live demo on your own server
+More on the choices in [docs/decisions.md](docs/decisions.md). Runbooks: [roll back](docs/runbooks/rollback.md), [change a database password](docs/runbooks/rotate-database-password.md).
 
-[`platform/live/bootstrap.sh`](platform/live/bootstrap.sh) puts the whole thing on one Ubuntu VPS that already runs other software: k3s without its own load balancer, NodePorts on 127.0.0.1 only, memory reserved for the host, and the host's nginx terminating TLS. [`uninstall.sh`](platform/live/uninstall.sh) removes it.
-
-## Docs
-
-- [Architecture](docs/architecture.md)
-- Decisions: [GitOps with Argo CD](docs/adr/0001-gitops-with-argo-cd.md) · [CDK and Terraform](docs/adr/0002-cdk-and-terraform.md) · [EKS Auto Mode](docs/adr/0003-eks-auto-mode.md) · [Secrets](docs/adr/0004-secrets.md) · [Live demo on k3s](docs/adr/0005-live-demo-on-k3s.md)
-- Runbooks: [Deploy and promote](docs/runbooks/deploy-and-promote.md) · [Roll back](docs/runbooks/rollback.md) · [Rotate a database password](docs/runbooks/rotate-database-password.md) · [Incident checklist](docs/runbooks/incident-checklist.md)
-- [Environments](docs/environments.md) · [Costs](docs/cost.md)
-
-## Contributing
-
-Issues and pull requests are welcome; see [CONTRIBUTING.md](CONTRIBUTING.md). Security reports: [SECURITY.md](SECURITY.md).
-
-## License
-
-[MIT](LICENSE) © Abdul Wahab Tanveer
+MIT licensed.
