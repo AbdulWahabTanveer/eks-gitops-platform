@@ -53,7 +53,7 @@ spec:
             periodSeconds: 5
           resources: {{- toYaml .Values.web.resources | nindent 12 }}
           securityContext: {{- include "cp.securityContext" . | nindent 12 }}
-          # Next.js writes its cache under .next/cache; everything else stays read-only.
+          # The one path Next.js has to write to.
           volumeMounts: [{ name: cache, mountPath: /app/.next/cache }]
       volumes: [{ name: cache, emptyDir: { sizeLimit: 128Mi } }]
 ---
@@ -74,7 +74,7 @@ metadata:
   name: {{ include "cp.fullname" . }}-web
   labels: {{- include "cp.labels" . | nindent 4 }}
   annotations:
-    # After the Deployment it scales: Argo CD would otherwise hold the rollout on an HPA with no target.
+    # See the HPA in api.yaml.
     argocd.argoproj.io/sync-wave: "2"
 spec:
   scaleTargetRef: { apiVersion: apps/v1, kind: Deployment, name: {{ include "cp.fullname" . }}-web }

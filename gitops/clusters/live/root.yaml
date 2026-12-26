@@ -1,4 +1,4 @@
-# Bootstrap: the only manifest applied by hand. Everything else is in Git under apps/.
+# The only manifest applied by hand (bootstrap.sh does it).
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:

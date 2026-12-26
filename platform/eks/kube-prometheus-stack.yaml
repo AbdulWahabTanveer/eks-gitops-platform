@@ -1,4 +1,4 @@
-# Pick up every ServiceMonitor and PrometheusRule in the cluster, not only ones labelled for this release.
+# By default it only sees ServiceMonitors and rules labelled with its own release name.
 prometheus:
   prometheusSpec:
     serviceMonitorSelectorNilUsesHelmValues: false

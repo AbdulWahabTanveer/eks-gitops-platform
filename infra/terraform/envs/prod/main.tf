@@ -1,7 +1,6 @@
 terraform {
   required_version = ">= 1.11"
 
-  # State in S3 with native lockfiles (Terraform 1.10+), no DynamoDB table needed.
   # terraform init -backend-config="bucket=<your-state-bucket>"
   backend "s3" {
     key          = "eks-gitops-platform/prod.tfstate"

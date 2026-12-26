@@ -1,6 +1,3 @@
-// One place for everything that differs between the two AWS stages.
-// nonprod runs the dev and staging namespaces; prod runs alone in its own account or VPC.
-
 export type StageName = 'nonprod' | 'prod';
 
 export interface StageConfig {
@@ -8,7 +5,7 @@ export interface StageConfig {
   readonly environments: string[];   // namespaces Argo CD deploys into (gitops/clusters/eks-<stage>)
   readonly vpcCidr: string;
   readonly availabilityZones: string[]; // fixed, so synth never needs an AWS lookup
-  readonly natGateways: number;      // 1 saves money outside prod; prod gets one per AZ
+  readonly natGateways: number;
   readonly db: {
     readonly instanceType: string;
     readonly multiAz: boolean;
@@ -16,7 +13,7 @@ export interface StageConfig {
     readonly backupRetentionDays: number;
     readonly deletionProtection: boolean;
   };
-  // CIDRs allowed to reach the public Kubernetes API endpoint. Never 0.0.0.0/0 in prod.
+  // Who can reach the public Kubernetes API endpoint.
   readonly adminCidrs: string[];
 }
 
@@ -41,13 +38,5 @@ export const STAGES: Record<StageName, StageConfig> = {
   },
 };
 
-export interface RepoConfig {
-  readonly owner: string;
-  readonly name: string;
-  readonly branch: string;
-}
-
-export const REPO: RepoConfig = { owner: 'AbdulWahabTanveer', name: 'eks-gitops-platform', branch: 'main' };
-
-export const KUBERNETES_VERSION = '1.35';
+export const REPO = { owner: 'AbdulWahabTanveer', name: 'eks-gitops-platform', branch: 'main' };
 export const ARGOCD_CHART_VERSION = '10.20.12';

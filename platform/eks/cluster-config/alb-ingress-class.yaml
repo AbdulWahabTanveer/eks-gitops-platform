@@ -1,4 +1,3 @@
-# EKS Auto Mode's built-in load balancing: Ingresses with class "alb" become an ALB.
 apiVersion: eks.amazonaws.com/v1
 kind: IngressClassParams
 metadata:

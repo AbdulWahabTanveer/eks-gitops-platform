@@ -15,7 +15,6 @@ app.kubernetes.io/version: {{ include "cp.tag" . | quote }}
 platform.demo/environment: {{ .Values.environment }}
 {{- end -}}
 
-{{/* Selector labels for one component: api, web, postgres or migrate. */}}
 {{- define "cp.selector" -}}
 app.kubernetes.io/name: {{ include "cp.name" .root }}
 app.kubernetes.io/instance: {{ .root.Release.Name }}
@@ -46,7 +45,6 @@ topologySpreadConstraints:
 {{- end }}
 {{- end -}}
 
-{{/* Environment shared by every container that runs the API image. */}}
 {{- define "cp.apiEnv" -}}
 - name: APP_ENV
   value: {{ .Values.environment | quote }}

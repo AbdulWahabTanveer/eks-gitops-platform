@@ -9,7 +9,7 @@ const synth = (stage: StageName) => {
   const s = buildStage(app, STAGES[stage], { env, adminRoleArns: ['arn:aws:iam::111111111111:role/Admin'] });
   return {
     network: Template.fromStack(s.network), cluster: Template.fromStack(s.cluster),
-    data: Template.fromStack(s.data), ci: Template.fromStack(s.ci!),
+    data: Template.fromStack(s.data), ci: Template.fromStack(s.ci),
   };
 };
 

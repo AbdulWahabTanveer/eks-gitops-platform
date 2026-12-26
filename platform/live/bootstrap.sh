@@ -4,14 +4,8 @@
 #   sudo DOMAIN=demos.example.com EMAIL=you@example.com ./platform/live/bootstrap.sh
 #   (EMAIL is optional: without it the certificates are registered with no address for expiry notices.)
 #
-# What it does, and what it is careful not to touch:
-#   - k3s with its own Traefik and ServiceLB off, so it never binds ports 80/443 (the host's nginx keeps them).
-#   - kube-proxy NodePorts on 127.0.0.1 only; the host's nginx is the single way in, with TLS.
-#   - kubelet reserves memory for everything else on the box, so the cluster is capped and the
-#     kernel kills a pod before it kills a host process.
-#   - Argo CD installed once with Helm; from then on Argo CD manages itself and everything else from Git.
-#   - Database passwords are generated here, on the server, and never written to Git.
-# Undo everything with platform/live/uninstall.sh.
+# The box is shared, so: k3s doesn't bind 80/443 (nginx keeps them), NodePorts listen on 127.0.0.1 only,
+# and the kubelet leaves RESERVED_MEMORY for everything that isn't Kubernetes. uninstall.sh undoes it.
 set -euo pipefail
 
 : "${DOMAIN:?set DOMAIN, e.g. demos.example.com}"
@@ -55,9 +49,8 @@ fi
 until grep -q . <<<"$(k3s kubectl get node -o name 2>/dev/null)"; do sleep 2; done   # wait for the node to register
 k3s kubectl wait --for=condition=Ready node --all --timeout=180s
 
-# The API server and kubelet must not be reachable from the internet (they require client certs anyway).
-# With ufw on, pods and services still need the host (a pod reaches the API server on the node's 6443),
-# so their ranges are allowed first; ufw appends, so the denies that follow apply only to everyone else.
+# Close the API server and kubelet to the internet. Pods reach the API server on the node's own 6443, so
+# with ufw their ranges have to be allowed before the deny, or nothing in the cluster works.
 if command -v ufw >/dev/null && grep -q "Status: active" <<<"$(ufw status)"; then
   ufw allow from 10.42.0.0/16 to any comment "k3s pods" >/dev/null
   ufw allow from 10.43.0.0/16 to any comment "k3s services" >/dev/null

@@ -1,5 +1,4 @@
-# A small Prometheus: annotation-based scraping, two days of data, no Alertmanager on the demo box.
-# On EKS the same job is done by kube-prometheus-stack (platform/eks).
+# Kept small for a shared box, so no Alertmanager here. EKS gets kube-prometheus-stack.
 alertmanager: { enabled: false }
 prometheus-pushgateway: { enabled: false }
 
@@ -35,7 +34,6 @@ server:
     limits: { memory: 512Mi }
 
 serverFiles:
-  # Recording rules keep the dashboard cheap to load.
   recording_rules.yml:
     groups:
       - name: course-platform

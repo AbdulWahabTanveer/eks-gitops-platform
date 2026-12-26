@@ -1,5 +1,3 @@
-# Shared by both stages: ECR repositories and the role GitHub Actions assumes with OIDC.
-
 terraform {
   required_version = ">= 1.11"
   required_providers {
@@ -62,7 +60,6 @@ data "aws_iam_policy_document" "trust" {
       variable = "token.actions.githubusercontent.com:aud"
       values   = ["sts.amazonaws.com"]
     }
-    # Only workflows on main in this one repository.
     condition {
       test     = "StringEquals"
       variable = "token.actions.githubusercontent.com:sub"

@@ -1,5 +1,3 @@
-# One Application per environment on this cluster. Values: chart defaults, then the environment
-# (image tag, replicas), then what is specific to EKS (ALB, External Secrets, RDS).
 apiVersion: argoproj.io/v1alpha1
 kind: ApplicationSet
 metadata:

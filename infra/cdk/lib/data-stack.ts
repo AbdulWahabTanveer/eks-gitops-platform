@@ -7,16 +7,11 @@ import { StageConfig } from './config';
 export interface DataStackProps extends StackProps {
   readonly config: StageConfig;
   readonly vpc: ec2.IVpc;
-  /** The EKS cluster security group: the only thing allowed to reach the databases. */
   readonly clusterSecurityGroup: ec2.ISecurityGroup;
 }
 
-// One Postgres instance per environment, so dev can never touch staging's data, in isolated subnets.
-// Credentials are generated into Secrets Manager as course/<env>/db; the app reads them through
-// External Secrets and never sees them in Git or in CloudFormation.
+// One instance per environment, so a dev migration can't touch staging's data.
 export class DataStack extends Stack {
-  readonly secretNames: Record<string, string> = {};
-
   constructor(scope: Construct, id: string, props: DataStackProps) {
     super(scope, id, props);
     const { config, vpc } = props;
@@ -56,9 +51,8 @@ export class DataStack extends Stack {
         cloudwatchLogsExports: ['postgresql', 'upgrade'],
         caCertificate: rds.CaCertificate.RDS_CA_RSA2048_G1,
       });
-      // Rotate the password monthly; External Secrets picks up the new value on its next refresh.
+      // The pods read the password at start, so they need a restart after this fires (docs/runbooks/rotate-database-password.md).
       db.addRotationSingleUser({ automaticallyAfter: Duration.days(30) });
-      this.secretNames[env] = `course/${env}/db`;
       new CfnOutput(this, `SecretName-${env}`, { value: `course/${env}/db` });
     }
   }

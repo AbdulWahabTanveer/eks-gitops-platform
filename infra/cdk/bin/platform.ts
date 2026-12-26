@@ -14,12 +14,10 @@ const adminCidrs = csv('adminCidrs');
 const config = { ...STAGES[stage], ...(adminCidrs.length ? { adminCidrs } : {}) };
 
 buildStage(app, config, {
-  // -c account=... wins over the CLI's detected account, so CI can synth without AWS credentials.
   env: { account: app.node.tryGetContext('account') ?? process.env.CDK_DEFAULT_ACCOUNT, region: app.node.tryGetContext('region') ?? 'us-east-1' },
   adminRoleArns: csv('adminRoleArns'),
 });
 
 Tags.of(app).add('project', 'eks-gitops-platform');
 Tags.of(app).add('stage', stage);
-// AWS Solutions checks run on every synth; a finding fails the build unless it is suppressed with a reason.
 Validations.of(app).addPlugins(new AwsSolutionsChecks(app, { verbose: true }));

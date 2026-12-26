@@ -1,5 +1,4 @@
-# The same platform as infra/cdk: VPC, EKS Auto Mode, one Postgres per environment, External Secrets
-# through Pod Identity, and Argo CD bootstrapped onto gitops/clusters/eks-<stage>/apps.
+# Keep this equivalent to infra/cdk.
 
 locals {
   name = "course-${var.stage}"
@@ -10,10 +9,6 @@ locals {
 data "aws_partition" "current" {}
 data "aws_region" "current" {}
 data "aws_caller_identity" "current" {}
-
-################################################################################
-# Network: public (load balancers, NAT), private (nodes and pods), isolated (RDS)
-################################################################################
 
 module "vpc" {
   #checkov:skip=CKV_TF_1:Registry modules are pinned by version and checksummed in .terraform.lock.hcl; commit hashes apply to git sources.
@@ -75,10 +70,6 @@ module "vpc_endpoints" {
   tags = local.tags
 }
 
-################################################################################
-# EKS Auto Mode
-################################################################################
-
 module "eks" {
   #checkov:skip=CKV_TF_1:Registry modules are pinned by version and checksummed in .terraform.lock.hcl; commit hashes apply to git sources.
   source  = "terraform-aws-modules/eks/aws"
@@ -90,7 +81,7 @@ module "eks" {
   vpc_id     = module.vpc.vpc_id
   subnet_ids = module.vpc.private_subnets
 
-  # AWS runs the nodes, CNI, CoreDNS, EBS CSI and load balancing (docs/adr/0003-eks-auto-mode.md).
+  # This block is what turns on Auto Mode.
   compute_config = {
     enabled    = true
     node_pools = ["system", "general-purpose"]
@@ -117,11 +108,6 @@ module "eks" {
   tags = local.tags
 }
 
-################################################################################
-# Databases: one per environment, credentials written to Secrets Manager.
-# The password is ephemeral and write-only, so it never appears in plan output or in state.
-################################################################################
-
 resource "aws_kms_key" "data" {
   description             = "${local.name}: RDS storage, Performance Insights and database secrets"
   enable_key_rotation     = true
@@ -129,8 +115,7 @@ resource "aws_kms_key" "data" {
   tags                    = local.tags
 }
 
-# Account root keeps control of the key (so IAM policies can grant use); the services that use it
-# are named explicitly.
+# Without the root statement, IAM policies can't grant use of the key and nobody can edit this policy.
 resource "aws_kms_key_policy" "data" {
   key_id = aws_kms_key.data.id
   policy = jsonencode({
@@ -205,6 +190,7 @@ resource "aws_db_parameter_group" "postgres" {
   lifecycle { create_before_destroy = true }
 }
 
+# Ephemeral plus the *_wo arguments below: the password is in neither the plan nor the state.
 ephemeral "random_password" "db" {
   for_each         = toset(var.environments)
   length           = 32
@@ -278,10 +264,6 @@ resource "aws_secretsmanager_secret_version" "db" {
   secret_string_wo_version = var.db_password_version
 }
 
-################################################################################
-# External Secrets: Pod Identity role that can read only this stage's database secrets
-################################################################################
-
 data "aws_iam_policy_document" "eso_trust" {
   statement {
     actions = ["sts:AssumeRole", "sts:TagSession"]
@@ -317,10 +299,7 @@ resource "aws_eks_pod_identity_association" "eso" {
   role_arn        = aws_iam_role.eso.arn
 }
 
-################################################################################
-# Argo CD bootstrap. After this, Git is the source of truth (including for Argo CD itself).
-################################################################################
-
+# Only the first install. After that Argo CD upgrades itself from gitops/clusters/eks-<stage>/apps/argocd.yaml.
 resource "helm_release" "argocd" {
   name             = "argocd"
   repository       = "https://argoproj.github.io/argo-helm"

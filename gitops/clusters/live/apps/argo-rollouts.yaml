@@ -1,5 +1,4 @@
-# Argo Rollouts controller for the live demo. Copy into the cluster's app-of-apps folder
-# (gitops/clusters/live/apps in eks-gitops-platform). It installs before the demo (wave -3 < 10).
+# Copied from live/argocd-apps in zero-downtime-releases.
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
@@ -24,7 +23,7 @@ spec:
   destination: { server: https://kubernetes.default.svc, namespace: zero-downtime }
   syncPolicy:
     automated: { prune: true, selfHeal: true }
-    # Server-side apply: the Rollout CRD is too large for the last-applied annotation.
+    # Client-side apply can't store a CRD this big in its annotation.
     syncOptions: [CreateNamespace=true, ServerSideApply=true]
     managedNamespaceMetadata:
       labels:

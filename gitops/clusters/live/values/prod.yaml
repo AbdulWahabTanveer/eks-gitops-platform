@@ -1,5 +1,4 @@
-# Live demo cluster, prod environment. The node is shared with other workloads, so
-# autoscaling is capped low and requests are small.
+# The node is shared, so autoscaling is capped low.
 clusterName: live-k3s
 ingress:
   host: course.demos.bitsaway.com

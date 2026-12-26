@@ -9,11 +9,9 @@ import { suppressReviewedFindings } from './nag';
 export interface BuildOptions {
   readonly env?: Environment;
   readonly adminRoleArns?: string[];
-  readonly withCi?: boolean;
 }
 
-// Network → Cluster → Data, plus the shared CI stack. Separate stacks keep the blast radius of a
-// change small: a database parameter tweak never touches the cluster stack.
+// Separate stacks, so changing a database parameter never touches the cluster.
 export function buildStage(app: App, config: StageConfig, opts: BuildOptions = {}) {
   const prefix = `Course-${config.stage}`;
   const network = new NetworkStack(app, `${prefix}-Network`, { env: opts.env, config });
@@ -21,7 +19,7 @@ export function buildStage(app: App, config: StageConfig, opts: BuildOptions = {
   const data = new DataStack(app, `${prefix}-Data`, {
     env: opts.env, config, vpc: network.vpc, clusterSecurityGroup: cluster.cluster.clusterSecurityGroup,
   });
-  const ci = opts.withCi !== false ? new CiStack(app, 'Course-Ci', { env: opts.env }) : undefined;
-  [network, cluster, data, ...(ci ? [ci] : [])].forEach(suppressReviewedFindings);
+  const ci = new CiStack(app, 'Course-Ci', { env: opts.env }); // one per account, whichever stage deploys it
+  [network, cluster, data, ci].forEach(suppressReviewedFindings);
   return { network, cluster, data, ci };
 }

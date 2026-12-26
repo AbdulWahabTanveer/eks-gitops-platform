@@ -1,7 +1,5 @@
 #!/usr/bin/env bash
-# Renders the chart for every cluster and environment Argo CD deploys, and validates every manifest
-# (rendered output, Argo CD apps, cluster config) against Kubernetes and CRD schemas.
-# Used by CI and by `make validate`. Needs helm and kubeconform on PATH.
+# Renders our chart for every cluster and environment and checks everything against the schemas.
 set -euo pipefail
 shopt -s nullglob
 cd "$(dirname "$0")/.."
@@ -23,10 +21,10 @@ for cluster_dir in gitops/clusters/*/; do
   done
 done
 
-# Some CRDs (Auto Mode's IngressClassParams) are not in the public catalog; those are skipped, not failed.
+# Kinds with no schema in the public catalog are skipped.
 kubeconform -strict -summary -kubernetes-version "$K8S_VERSION" \
   -schema-location default -schema-location "$CRDS" -ignore-missing-schemas \
   "$OUT" gitops/clusters/*/apps gitops/clusters/live/root.yaml platform/eks/cluster-config
 
-# Every image tag Argo CD would deploy must be set (CI replaces the bootstrap tag on the first release).
+# Fails if an environment has no tag at all.
 grep -h 'tag:' gitops/envs/*/values.yaml

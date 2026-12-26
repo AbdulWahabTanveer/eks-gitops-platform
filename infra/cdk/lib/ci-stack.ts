@@ -4,15 +4,13 @@ import * as iam from 'aws-cdk-lib/aws-iam';
 import { Construct } from 'constructs';
 import { REPO } from './config';
 
-// Shared by both stages: the image registry and the role GitHub Actions uses to push to it.
-// GitHub authenticates with OIDC, so no AWS access key is ever stored in the repository.
 export class CiStack extends Stack {
   constructor(scope: Construct, id: string, props: StackProps = {}) {
     super(scope, id, props);
 
     const repos = ['course-platform-api', 'course-platform-web'].map((name) => new ecr.Repository(this, name, {
       repositoryName: name,
-      imageTagMutability: ecr.TagMutability.IMMUTABLE,   // a tag means one image, forever
+      imageTagMutability: ecr.TagMutability.IMMUTABLE,
       imageScanOnPush: true,
       encryption: ecr.RepositoryEncryption.KMS,
       removalPolicy: RemovalPolicy.RETAIN,
@@ -27,7 +25,6 @@ export class CiStack extends Stack {
       clientIds: ['sts.amazonaws.com'],
     });
 
-    // Only workflows running on main in this one repository can assume the role.
     const role = new iam.Role(this, 'GitHubPushRole', {
       roleName: 'github-actions-eks-gitops-platform',
       maxSessionDuration: Duration.hours(1),

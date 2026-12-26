@@ -11,7 +11,6 @@ automountServiceAccountToken: false
 {{- end }}
 {{- if .Values.externalSecret.enabled }}
 ---
-# The database credentials live in AWS Secrets Manager; External Secrets copies them in.
 apiVersion: external-secrets.io/v1
 kind: ExternalSecret
 metadata:
@@ -38,7 +37,6 @@ spec:
 {{- $api := dict "root" . "component" "api" -}}
 {{- $web := dict "root" . "component" "web" }}
 ---
-# Nothing reaches these pods unless a rule below allows it.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:

@@ -6,7 +6,6 @@ import { StageConfig } from './config';
 
 export interface NetworkStackProps extends StackProps { readonly config: StageConfig }
 
-// Three tiers per AZ: public (load balancers, NAT), private (nodes and pods), isolated (RDS, no route out).
 export class NetworkStack extends Stack {
   readonly vpc: ec2.Vpc;
 
@@ -27,18 +26,17 @@ export class NetworkStack extends Stack {
       ],
     });
 
-    // Load balancer discovery tags for EKS (Auto Mode and the AWS Load Balancer Controller both read these).
+    // EKS finds the subnets for its load balancers by these tags.
     this.vpc.publicSubnets.forEach((s) => Tags.of(s).add('kubernetes.io/role/elb', '1'));
     this.vpc.privateSubnets.forEach((s) => Tags.of(s).add('kubernetes.io/role/internal-elb', '1'));
 
-    // Flow logs for incident forensics, kept for 30 days.
     const flowLogGroup = new logs.LogGroup(this, 'FlowLogs', {
       retention: logs.RetentionDays.ONE_MONTH,
       removalPolicy: config.stage === 'prod' ? RemovalPolicy.RETAIN : RemovalPolicy.DESTROY,
     });
     this.vpc.addFlowLog('FlowLog', { destination: ec2.FlowLogDestination.toCloudWatchLogs(flowLogGroup), trafficType: ec2.FlowLogTrafficType.REJECT });
 
-    // Image pulls and S3 traffic stay on the AWS network instead of going through NAT (cheaper, and private).
+    // Keeps image pulls and secret reads off the NAT.
     this.vpc.addGatewayEndpoint('S3', { service: ec2.GatewayVpcEndpointAwsService.S3 });
     for (const [name, service] of Object.entries({
       EcrApi: ec2.InterfaceVpcEndpointAwsService.ECR,

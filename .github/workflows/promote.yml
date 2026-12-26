@@ -1,7 +1,6 @@
 name: promote
 
-# Promotion is a pull request that copies one environment's image tag to the next.
-# Reviewing and merging it is the approval; Argo CD deploys the merge. Rolling back is reverting it.
+# Opens a pull request that copies one environment's image tag to the next. Merging it is the deploy.
 on:
   workflow_dispatch:
     inputs:
@@ -35,7 +34,7 @@ jobs:
           current=$(sed -nE 's/^  tag: "?([^"]+)"?/\1/p' "gitops/envs/$TO/values.yaml")
           [ "$tag" != "$current" ] || { echo "$TO already runs $tag"; exit 0; }
           branch="promote/$TO-$tag"
-          # App and chart commits since the target last changed its tag (read before this branch changes it).
+          # Has to run before the sed below. My first version ran it after and always listed nothing.
           since=$(git log -1 --format=%H -S"$current" -- "gitops/envs/$TO/values.yaml")
           changes=$(git log --oneline --no-merges "$since..HEAD" -- app charts | head -50 | sed 's/^/- /')
           [ -n "$changes" ] || changes="- (no app or chart commits)"

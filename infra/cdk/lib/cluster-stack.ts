@@ -11,7 +11,7 @@ import { StageConfig, REPO, ARGOCD_CHART_VERSION } from './config';
 export interface ClusterStackProps extends StackProps {
   readonly config: StageConfig;
   readonly vpc: ec2.IVpc;
-  /** IAM role ARNs given cluster-admin through EKS access entries (e.g. your SSO admin role). */
+  /** Given cluster-admin. With none, nobody can kubectl into the cluster. */
   readonly adminRoleArns?: string[];
 }
 
@@ -22,7 +22,6 @@ export class ClusterStack extends Stack {
     super(scope, id, props);
     const { config, vpc } = props;
 
-    // Kubernetes Secrets are envelope-encrypted with a key we own and rotate.
     const secretsKey = new kms.Key(this, 'SecretsKey', {
       description: `EKS secrets encryption (${config.stage})`,
       enableKeyRotation: true,
@@ -34,18 +33,15 @@ export class ClusterStack extends Stack {
       version: eks.KubernetesVersion.V1_35,
       vpc,
       vpcSubnets: [{ subnetType: ec2.SubnetType.PRIVATE_WITH_EGRESS }],
-      // EKS Auto Mode: AWS runs the nodes (Karpenter-based), the VPC CNI, CoreDNS, kube-proxy, EBS CSI
-      // and the load balancer controller. See docs/adr/0003-eks-auto-mode.md for the trade-offs.
       defaultCapacityType: eks.DefaultCapacityType.AUTOMODE,
       compute: { nodePools: ['system', 'general-purpose'] },
-      // Nodes talk to the API privately; people reach it only from the listed CIDRs.
       endpointAccess: eks.EndpointAccess.PUBLIC_AND_PRIVATE.onlyFrom(...config.adminCidrs),
       secretsEncryptionKey: secretsKey,
       clusterLogging: [
         eks.ClusterLoggingTypes.API, eks.ClusterLoggingTypes.AUDIT, eks.ClusterLoggingTypes.AUTHENTICATOR,
         eks.ClusterLoggingTypes.CONTROLLER_MANAGER, eks.ClusterLoggingTypes.SCHEDULER,
       ],
-      // Whoever runs `cdk deploy` should not silently become cluster-admin forever.
+      // The default makes whoever runs `cdk deploy` cluster-admin for good.
       bootstrapClusterCreatorAdminPermissions: false,
       kubectlProviderOptions: { kubectlLayer: new KubectlV35Layer(this, 'KubectlLayer') },
       tags: { stage: config.stage, 'managed-by': 'aws-cdk' },
@@ -57,8 +53,6 @@ export class ClusterStack extends Stack {
       ]);
     }
 
-    // External Secrets Operator reads only this stage's database secrets, through EKS Pod Identity
-    // (no long-lived keys, no IRSA annotations to keep in sync).
     const esoRole = new iam.Role(this, 'ExternalSecretsRole', {
       assumedBy: new iam.ServicePrincipal('pods.eks.amazonaws.com').withSessionTags(),
       description: 'External Secrets Operator: read course database secrets',
@@ -76,8 +70,7 @@ export class ClusterStack extends Stack {
       roleArn: esoRole.roleArn,
     });
 
-    // Argo CD is the only thing installed imperatively. From here on, Git is the source of truth:
-    // the root Application points at gitops/clusters/eks-<stage>/apps, which also manages Argo CD itself.
+    // Only the first install. After that Argo CD upgrades itself from gitops/clusters/eks-<stage>/apps/argocd.yaml.
     const argocd = this.cluster.addHelmChart('ArgoCd', {
       chart: 'argo-cd',
       repository: 'https://argoproj.github.io/argo-helm',

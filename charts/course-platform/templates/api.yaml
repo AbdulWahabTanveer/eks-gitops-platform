@@ -16,7 +16,7 @@ spec:
     matchLabels: {{- include "cp.selector" $c | nindent 6 }}
   strategy:
     type: RollingUpdate
-    rollingUpdate: { maxSurge: 1, maxUnavailable: 0 }   # never drop below desired capacity during a rollout
+    rollingUpdate: { maxSurge: 1, maxUnavailable: 0 }
   template:
     metadata:
       labels: {{- include "cp.selector" $c | nindent 8 }}
@@ -82,7 +82,7 @@ metadata:
   name: {{ include "cp.fullname" . }}-api
   labels: {{- include "cp.labels" . | nindent 4 }}
   annotations:
-    # After the Deployment it scales: Argo CD would otherwise hold the rollout on an HPA with no target.
+    # Same wave as the Deployment and Argo CD waits forever on an HPA that has no target yet.
     argocd.argoproj.io/sync-wave: "2"
 spec:
   scaleTargetRef: { apiVersion: apps/v1, kind: Deployment, name: {{ include "cp.fullname" . }}-api }

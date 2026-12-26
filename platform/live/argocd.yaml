@@ -1,4 +1,4 @@
-# Argo CD on the live demo cluster. Anyone can look (read-only, anonymous); changes only come from Git.
+# Public and read-only: anonymous users get role:readonly.
 global:
   domain: argocd.demos.bitsaway.com
 

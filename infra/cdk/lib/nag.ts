@@ -1,7 +1,7 @@
 import { Stack, Validations } from 'aws-cdk-lib';
 import { IConstruct } from 'constructs';
 
-// Every cdk-nag finding we accept, with the reason. Anything not listed here fails the synth.
+// Anything not accepted here fails the synth.
 type Ack = { id: string; reason: string };
 
 const AWS_SERVICE_ROLES: Ack[] = [

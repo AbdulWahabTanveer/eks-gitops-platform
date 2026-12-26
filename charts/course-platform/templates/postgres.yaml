@@ -1,6 +1,5 @@
 {{- if .Values.postgres.enabled }}
 {{- $c := dict "root" . "component" "postgres" -}}
-# Single-instance Postgres for dev and the live demo only. It comes up first (sync wave -1).
 apiVersion: apps/v1
 kind: StatefulSet
 metadata:

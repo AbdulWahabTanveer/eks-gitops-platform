@@ -1,8 +1,5 @@
 name: ci
 
-# Every pull request and push runs the full check: app tests against real Postgres, the chart rendered
-# and schema-checked for every cluster and environment, CDK assertions and cdk-nag, Terraform
-# validate/tflint/checkov, image and IaC scans, and an end-to-end install on a kind cluster.
 on:
   pull_request:
   push:

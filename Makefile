@@ -1,4 +1,3 @@
-# Everything CI does, runnable locally. Needs Docker; kind, kubectl and helm for the kind-* targets; yq for validate.
 CLUSTER ?= egp
 NS      ?= course-local
 TAG     ?= local

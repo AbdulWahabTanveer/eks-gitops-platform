@@ -1,9 +1,7 @@
 #!/usr/bin/env bash
-# Renders every third-party chart an Argo CD Application installs (Traefik, Argo CD, Prometheus, Grafana,
-# External Secrets...) at its pinned version, with the same value files Argo CD passes it, then validates
-# the output. A values key a chart no longer accepts fails here, in CI, instead of as a failed sync on a
-# cluster: Traefik 43 moving `service.type` to `service.spec.type` is the bug that prompted this.
-# Used by CI and by `make validate`. Needs helm, yq (v4), kubeconform and git on PATH.
+# Renders every third-party chart Argo CD installs, at its pinned version and with our value files.
+# I wrote it after Traefik 43 moved `service.type` to `service.spec.type` and I only found out when the
+# live sync failed. Needs helm, yq v4, kubeconform and git.
 set -euo pipefail
 shopt -s nullglob
 cd "$(dirname "$0")/.."
@@ -12,14 +10,13 @@ K8S_VERSION="${K8S_VERSION:-1.35.0}"
 OUT="$(mktemp -d)"
 trap 'rm -rf "$OUT"' EXIT
 CRDS='https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json'
-# Monitoring CRDs exist on every cluster that runs these charts, so templates guarded by them render too.
+# So templates that check for these CRDs render too.
 API_VERSIONS=(--api-versions monitoring.coreos.com/v1 --api-versions external-secrets.io/v1)
 SELF_REPO="https://github.com/AbdulWahabTanveer/eks-gitops-platform.git"
 
 rendered=0
 for app in gitops/clusters/*/apps/*.yaml; do
   cluster="$(basename "$(dirname "$(dirname "$app")")")"
-  # Works for both `source:` and `sources:`; only sources that name a chart are third-party charts.
   count="$(yq '[(.spec.sources // [.spec.source])[] | select(has("chart"))] | length' "$app")"
   for ((i = 0; i < count; i++)); do
     src="[(.spec.sources // [.spec.source])[] | select(has(\"chart\"))][$i]"
@@ -30,8 +27,7 @@ for app in gitops/clusters/*/apps/*.yaml; do
     namespace="$(yq '.spec.destination.namespace' "$app")"
 
     args=()
-    # `$values/...` points into the repo the `ref: values` source names: usually this one, but an app
-    # copied in from another demo (argo-rollouts) reads its values from that demo's repo, at its revision.
+    # `$values/` is usually this repo, but argo-rollouts reads its values from zero-downtime-releases.
     root="."
     ref_repo="$(yq '[(.spec.sources // [])[] | select(.ref == "values")][0].repoURL // ""' "$app")"
     if [[ -n "$ref_repo" && "${ref_repo%.git}" != "${SELF_REPO%.git}" ]]; then
@@ -71,7 +67,7 @@ done
 
 [[ "$rendered" -gt 0 ]] || { echo "no third-party charts found: is the apps layout still gitops/clusters/*/apps?"; exit 1; }
 
-# Chart CRDs are large and their schemas are not all in the public catalog: unknown kinds are skipped, not failed.
+# Not every CRD is in the public catalog, so kinds without a schema are skipped.
 kubeconform -strict -summary -kubernetes-version "$K8S_VERSION" \
   -schema-location default -schema-location "$CRDS" -ignore-missing-schemas \
   $(ls "$OUT"/*.yaml | grep -v '/inline-')

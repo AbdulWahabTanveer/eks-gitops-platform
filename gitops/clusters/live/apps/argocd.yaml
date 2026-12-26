@@ -1,4 +1,4 @@
-# Argo CD manages its own installation: the bootstrap script installs it once, then Git takes over.
+# bootstrap.sh installs it once, then it upgrades itself from here.
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:

@@ -1,4 +1,3 @@
-# Live demo cluster (single-node k3s on a shared VPS), dev environment.
 clusterName: live-k3s
 ingress:
   host: course-dev.demos.bitsaway.com   # TLS ends at the host's nginx in front of Traefik

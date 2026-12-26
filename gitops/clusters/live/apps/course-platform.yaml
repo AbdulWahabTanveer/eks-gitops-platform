@@ -1,5 +1,3 @@
-# One Application per environment. The chart and the values come from this repo; the image tag
-# in gitops/envs/<env>/values.yaml is what CI changes.
 apiVersion: argoproj.io/v1alpha1
 kind: ApplicationSet
 metadata:

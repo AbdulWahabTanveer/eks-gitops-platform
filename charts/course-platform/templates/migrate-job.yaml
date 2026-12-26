@@ -1,8 +1,7 @@
 {{- if .Values.migrations.enabled }}
 {{- $c := dict "root" . "component" "migrate" -}}
-# Database migrations run before the new API pods (Argo CD sync wave 0; the Deployments are wave 1).
-# With the Helm CLI the Job is a post-install / pre-upgrade hook instead. If it fails, the rollout stops
-# and the old pods keep serving.
+# Wave 0, the Deployments are wave 1: if this fails, the sync stops and the old pods keep serving.
+# The helm.sh hooks are for plain `helm install`, which kind and CI use.
 apiVersion: batch/v1
 kind: Job
 metadata:

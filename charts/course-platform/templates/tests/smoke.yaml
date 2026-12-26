@@ -14,8 +14,7 @@ spec:
     - name: smoke
       image: curlimages/curl:8.11.1
       securityContext: { allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
-      # The API answers with seeded courses, and the web page renders them. Retries cover the few seconds
-      # a CNI can take to program network policy for pods that have just started.
+      # The retries are for the CNI: it can take a few seconds to apply the network policies to a new pod.
       command: [sh, -ec]
       args:
         - |
