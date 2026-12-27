@@ -1,7 +1,7 @@
 # release.yml writes the tag.
 environment: dev
 image:
-  tag: "1.0.3-098cc58"
+  tag: "1.0.4-5d1c28a"
 api:
   replicas: 1
   logLevel: debug
