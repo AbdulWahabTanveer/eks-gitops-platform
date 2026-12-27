@@ -3,7 +3,7 @@
 [![ci](https://github.com/AbdulWahabTanveer/eks-gitops-platform/actions/workflows/ci.yml/badge.svg)](https://github.com/AbdulWahabTanveer/eks-gitops-platform/actions/workflows/ci.yml)
 [![prod](https://argocd.demos.bitsaway.com/api/badge?name=course-prod&revision=true&showAppName=true)](https://argocd.demos.bitsaway.com/applications/argocd/course-prod)
 
-A small course site (Next.js, a Node API, Postgres) and everything it takes to run it with GitOps: a Helm chart, Argo CD, GitHub Actions, and the AWS side in both CDK and Terraform.
+A small course site (Next.js, a Node API, Postgres) and everything it takes to run it with GitOps: a Helm chart, Argo CD, GitHub Actions, and the AWS side in both CDK and Terraform. I built it as a reference implementation, not for a client.
 
 It's running, and you can look around without logging in:
 
