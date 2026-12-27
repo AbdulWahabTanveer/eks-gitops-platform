@@ -22,7 +22,7 @@ export default function Enroll({ slug }) {
 
   return (
     <form className="enroll" onSubmit={submit}>
-      <label htmlFor="email">Enrol with your email (demo data, cleared on redeploys)</label>
+      <label htmlFor="email">Enrol with your email (this is a demo, so a made-up one is fine)</label>
       <div>
         <input id="email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" />
         <button disabled={state.status === 'busy'}>Enrol</button>
